@@ -25,6 +25,7 @@ import { CellMetadataContext } from '../../lib/CellMetadataContext';
 import { ISecretRef } from '../../lib/TagsUtils';
 import { getRuntimeImageName, RuntimeImages } from '../../lib/runtimeImages';
 import { getGpuType } from './dialogs/sections/limits';
+import { CELL_TAG_PREFIXES } from '../../lib/sharedConstants';
 
 interface IProps {
   stepName: string;
@@ -77,9 +78,9 @@ export const InlineMetadata: React.FC<IProps> = ({
 
   const isMergedCell = !stepName;
   const isReserved = RESERVED_CELL_NAMES.includes(stepName);
-  const isNotebookRef = stepName.startsWith('notebook:');
+  const isNotebookRef = stepName.startsWith(CELL_TAG_PREFIXES.notebook);
   const notebookRefName = isNotebookRef
-    ? stepName.replace('notebook:', '')
+    ? stepName.replace(CELL_TAG_PREFIXES.notebook, '')
     : '';
   const cellTypeClass = isReserved ? 'kale-reserved-cell' : '';
   const name = stepName || previousStepName;

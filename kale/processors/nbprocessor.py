@@ -30,8 +30,10 @@ from kale.common import astutils, flakeutils, graphutils, kfutils, podutils, uti
 from kale.config import Field, validators
 from kale.pipeline import Pipeline, PipelineConfig
 from kale.processors.constants import (
+    ANNOTATION_CONF_TYPE,
     ANNOTATIONS,
     BASE_IMAGE,
+    CACHE_CONF_TYPE,
     CACHE_ENABLED,
     CELL_METADATA_TAGS,
     CELL_TYPE_CODE,
@@ -39,23 +41,36 @@ from kale.processors.constants import (
     DEFAULT_VARIABLE_TYPE,
     ENABLE_CACHING,
     FNS_FREE_VARIABLES,
+    FUNCTIONS_CELL,
     FUNCTIONS_TAG,
     GENERATE_HTML_REPORT,
+    IMAGE_CONF_TYPE,
     IMPORT_TAG,
+    IMPORTS_CELL,
     KALE_NB_METADATA_KEY,
     KFP_ARTIFACT_TYPE_MAP,
+    LABEL_CONF_TYPE,
     LABELS,
+    LIMIT_CONF_TYPE,
     LIMITS,
     METRICS_TEMPLATE,
+    NOTEBOOK_CONF_TYPE,
     NOTEBOOK_NAMES,
     NOTEBOOK_PATH,
     PARAMETERS,
+    PIPELINE_METRICS_CELL,
     PIPELINE_METRICS_TAG,
+    PIPELINE_PARAMETERS_CELL,
     PIPELINE_PARAMETERS_TAG,
+    PREV_CONF_TYPE,
     PREV_STEPS,
+    REPORT_CONF_TYPE,
     REPORT_ENABLED,
+    RESERVED_CELLS,
     SECRET_CONF_TYPE,
     SECRETS,
+    SKIP_CELL,
+    STEP_CONF_TYPE,
     STEP_NAMES,
     STEPS_DEFAULTS,
     STEPS_DEFAULTS_LANGUAGE,
@@ -141,14 +156,14 @@ class NotebookConfig(PipelineConfig):
             parts = c.split(TAG_SEPARATOR)
 
             conf_type = parts.pop(0)
-            if conf_type in ["annotation", "label"]:
-                result_key = f"{conf_type}s"
+            if conf_type in (ANNOTATION_CONF_TYPE, LABEL_CONF_TYPE):
+                result_key = ANNOTATIONS if conf_type == ANNOTATION_CONF_TYPE else LABELS
                 if result_key not in result:
                     result[result_key] = {}
                 key, value = get_annotation_or_label_from_tag(parts)
                 result[result_key][key] = value
 
-            if conf_type == "limit":
+            if conf_type == LIMIT_CONF_TYPE:
                 if LIMITS not in result:
                     result[LIMITS] = {}
                 key, value = get_limit_from_tag(parts)
@@ -163,17 +178,17 @@ class NotebookConfig(PipelineConfig):
                     validators.SECRET_KEY_KEY: secret_key,
                 }
 
-            if conf_type == "image":
-                # Image tag value is the rest after 'image:'
+            if conf_type == IMAGE_CONF_TYPE:
+                # Image tag value is the rest after `image:`
                 result[BASE_IMAGE] = TAG_SEPARATOR.join(parts)
 
-            if conf_type == "cache":
-                # Cache value is 'enabled' or 'disabled'
+            if conf_type == CACHE_CONF_TYPE:
+                # Cache value is `enabled` or `disabled`
                 cache_value = parts.pop(0)
                 result[ENABLE_CACHING] = cache_value == CACHE_ENABLED
 
-            if conf_type == "report":
-                # Report value is 'enabled' or 'disabled'
+            if conf_type == REPORT_CONF_TYPE:
+                # Report value is `enabled` or `disabled`
                 report_value = parts.pop(0)
                 result[GENERATE_HTML_REPORT] = report_value == REPORT_ENABLED
         return result
@@ -335,10 +350,10 @@ class NotebookProcessor:
         # itself, `skip` is transparent, and a `notebook:` reference absorbs
         # nothing (it hands the cells forward instead).
         merge_targets = {
-            "imports": imports_block,
-            "functions": functions_block,
-            "pipeline-parameters": pipeline_parameters,
-            "pipeline-metrics": pipeline_metrics,
+            IMPORTS_CELL: imports_block,
+            FUNCTIONS_CELL: functions_block,
+            PIPELINE_PARAMETERS_CELL: pipeline_parameters,
+            PIPELINE_METRICS_CELL: pipeline_metrics,
         }
 
         for c in self.notebook.cells:
@@ -383,7 +398,7 @@ class NotebookProcessor:
                 awaiting_step = True
                 continue
 
-            if step_name == "skip":
+            if step_name == SKIP_CELL:
                 # when the cell is skipped, don't store `skip` as the previous
                 # active cell
                 continue
@@ -413,7 +428,7 @@ class NotebookProcessor:
             else:
                 # in this branch we are sure that we are reading a code cell
                 # with a step tag, so we must not allow for pipeline-metrics
-                if prev_step_name == "pipeline-metrics":
+                if prev_step_name == PIPELINE_METRICS_CELL:
                     raise ValueError(
                         "Tag pipeline-metrics must be placed on a"
                         " cell at the end of the Notebook."
@@ -709,14 +724,7 @@ class NotebookProcessor:
             #       prepended to every Pipeline step
             #  - functions: same as imports, but the corresponding code is
             #       placed **after** `imports`
-            special_tags = [
-                "skip",
-                "pipeline-parameters",
-                "pipeline-metrics",
-                "imports",
-                "functions",
-            ]
-            if t in special_tags:
+            if t in RESERVED_CELLS:
                 parsed_tags[STEP_NAMES] = [t]
                 return parsed_tags
 
@@ -724,15 +732,15 @@ class NotebookProcessor:
             tag_parts = t.split(TAG_SEPARATOR)
             tag_name = tag_parts.pop(0)
 
-            if tag_name == "annotation":
+            if tag_name == ANNOTATION_CONF_TYPE:
                 key, value = get_annotation_or_label_from_tag(tag_parts)
                 cell_annotations.update({key: value})
 
-            if tag_name == "label":
+            if tag_name == LABEL_CONF_TYPE:
                 key, value = get_annotation_or_label_from_tag(tag_parts)
                 cell_labels.update({key: value})
 
-            if tag_name == "limit":
+            if tag_name == LIMIT_CONF_TYPE:
                 key, value = get_limit_from_tag(tag_parts)
                 cell_limits.update({key: value})
 
@@ -743,32 +751,32 @@ class NotebookProcessor:
                     validators.SECRET_KEY_KEY: secret_key,
                 }
 
-            if tag_name == "image":
-                # Image value is the rest after 'image:'
+            if tag_name == IMAGE_CONF_TYPE:
+                # Image value is the rest after `image:`
                 cell_base_image = TAG_SEPARATOR.join(tag_parts)
 
-            if tag_name == "cache":
-                # Cache value is 'enabled' or 'disabled'
+            if tag_name == CACHE_CONF_TYPE:
+                # Cache value is `enabled` or `disabled`
                 cache_value = tag_parts.pop(0)
                 cell_enable_caching = cache_value == CACHE_ENABLED
 
-            if tag_name == "report":
-                # Report value is 'enabled' or 'disabled'
+            if tag_name == REPORT_CONF_TYPE:
+                # Report value is `enabled` or `disabled`
                 report_value = tag_parts.pop(0)
                 cell_generate_html_report = report_value == REPORT_ENABLED
 
             # name of the referenced notebook, compiled as a sub-pipeline. Its
             # path comes from the cell metadata, not from the tag.
-            if tag_name == "notebook":
+            if tag_name == NOTEBOOK_CONF_TYPE:
                 parsed_tags[NOTEBOOK_NAMES].append(tag_parts.pop(0))
                 parsed_tags[NOTEBOOK_PATH] = metadata.get(NOTEBOOK_PATH)
 
             # name of the future Pipeline step
-            if tag_name in ["step"]:
+            if tag_name == STEP_CONF_TYPE:
                 step_name = tag_parts.pop(0)
                 parsed_tags[STEP_NAMES].append(step_name)
             # name(s) of the father Pipeline step(s)
-            if tag_name == "prev":
+            if tag_name == PREV_CONF_TYPE:
                 prev_step_name = tag_parts.pop(0)
                 parsed_tags[PREV_STEPS].append(prev_step_name)
 
