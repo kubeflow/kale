@@ -85,3 +85,42 @@ def test_run_code_stops_after_first_error(tmp_path):
 
     assert exc_info.value.code == -1
     assert not marker.exists()
+
+
+def test_run_code_exits_when_cell_error_has_no_stored_output(monkeypatch):
+    """A failed execution reply is an error even without notebook output."""
+
+    def fail_without_output(self, notebook, resources):
+        assert not notebook.cells[0].outputs
+        raise ju.CellExecutionError("execution failed", "ValueError", "boom")
+
+    monkeypatch.setattr(ju.StreamingExecutePreprocessor, "preprocess", fail_without_output)
+
+    with pytest.raises(SystemExit) as exc_info:
+        ju.run_code(("pass",))
+
+    assert exc_info.value.code == -1
+
+
+@pytest.mark.parametrize("cell_fails", [False, True])
+def test_run_code_shuts_down_kernel(monkeypatch, cell_fails):
+    """The kernel owned by the preprocessor shuts down on both paths."""
+    managers = []
+
+    class RecordingPreprocessor(ju.StreamingExecutePreprocessor):
+        def create_kernel_manager(self):
+            manager = super().create_kernel_manager()
+            managers.append(manager)
+            return manager
+
+    monkeypatch.setattr(ju, "StreamingExecutePreprocessor", RecordingPreprocessor)
+
+    if cell_fails:
+        with pytest.raises(SystemExit) as exc_info:
+            ju.run_code(("raise ValueError('boom')",))
+        assert exc_info.value.code == -1
+    else:
+        ju.run_code(("print('ok')",))
+
+    assert len(managers) == 1
+    assert not managers[0].has_kernel

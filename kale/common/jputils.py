@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import contextlib
 import json
 import logging
 import os
@@ -233,9 +232,12 @@ def run_code(source: tuple, kernel_name="python3"):
 
     # Start preprocessor: run each code cell and capture the output.
     # The preprocessor owns the kernel, so it shuts it down when done,
-    # even if a cell fails. A failing cell's error is recorded in its outputs.
-    with contextlib.suppress(CellExecutionError):
+    # even if a cell fails. An error reply can arrive without an error output.
+    cell_execution_error = None
+    try:
         ep.preprocess(notebook, resources)
+    except CellExecutionError as exc:
+        cell_execution_error = exc
 
     has_errors = False
     for cell in notebook.cells:
@@ -270,7 +272,10 @@ def run_code(source: tuple, kernel_name="python3"):
                 log.error("=" * 50)
                 sys.stdout.flush()
 
-    if has_errors:
+    if cell_execution_error is not None and not has_errors:
+        log.error("%s", remove_ansi_color_sequences(str(cell_execution_error)))
+
+    if has_errors or cell_execution_error is not None:
         log.newline(lines=2)
         log.error("%s Failed to run user code %s", "-" * 10, "-" * 10)
         sys.stdout.flush()
