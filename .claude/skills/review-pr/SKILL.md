@@ -9,7 +9,7 @@ description: >-
 
 # Review a Kale Pull Request
 
-Input: a PR number in `kubeflow/kale`. Output: one file, `.claude/reviews/pr-<number>.md` (gitignored), with a verdict, findings and draft comments.
+Input: a PR number in `kubeflow/kale`. Output: one file, `reviews/pr-<number>.md` (gitignored), with a verdict, findings and draft comments.
 
 This skill reads and reports. It does not post comments, submit a review, approve, push or merge. The maintainer decides what goes on the PR.
 
@@ -143,7 +143,7 @@ Add `make test-labextension` and `make lint-labextension` when `labextension/` c
 
 ## Step 7: Write the Report
 
-Write `.claude/reviews/pr-<number>.md`:
+Write `reviews/pr-<number>.md`:
 
 ```markdown
 # PR <n>: <title>

@@ -134,4 +134,4 @@ dmypy.json
 
 # Agent configuration: shared files are tracked, personal ones are not
 .claude/settings.local.json
-.claude/reviews/
+/reviews/
