@@ -33,7 +33,7 @@
 
 ### Delivered
 
-#### Q4 2026 — on `main`, not yet released
+#### Q4 2026 — v2.4.0 (target, not yet released)
 
 - CPU limits for a step: https://github.com/kubeflow/kale/pull/1050
 - Memory limits for a step, and GPU limits shown as a GPU request: https://github.com/kubeflow/kale/pull/1030
