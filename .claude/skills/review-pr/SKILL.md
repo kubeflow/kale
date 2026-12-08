@@ -91,7 +91,43 @@ If a subagent fails or returns nothing, say which one in the report and treat th
 
 ## Step 6: Run the Code (only with the maintainer's go-ahead)
 
-Ask once, stating that the PR is from `<author>` and that running it executes their code locally. If the answer is yes:
+### 6a: Safety check
+
+Before asking, read the diff for anything that executes when tests or lint run, and get the author's relation to the repository:
+
+```bash
+gh api repos/kubeflow/kale/pulls/<n> --jq '.author_association'
+```
+
+Mark the PR **high risk** if the diff touches any of these:
+
+- `Makefile`, `scripts/`, `docker/`, `.pre-commit-config.yaml`
+- `pyproject.toml` build settings or hatch build hooks, `labextension/package.json` scripts
+- `conftest.py`, pytest plugins or fixtures that run at import or collection time
+- a new or changed dependency, or a lockfile change that does not come from Dependabot
+- test or source code that opens network connections, starts processes (`subprocess`, `os.system`), uses `eval`, `exec` or `pickle`, or reads or writes outside the repository and temp directories (home directory, `~/.ssh`, `~/.kube`, cloud credentials, environment variables)
+- encoded or obfuscated content (long base64 strings, downloads piped to a shell)
+- a notebook that the tests compile or run
+
+Otherwise mark it **low risk**. This check reads the diff; it does not prove the code is safe. A change can hide behaviour in a file that looks harmless, so say that in the warning.
+
+### 6b: Warn and ask
+
+Show the maintainer this before running anything, and wait for a clear yes:
+
+```text
+Running PR <n> executes code from <author> (<author_association>) on this machine.
+Risk: <low | high>
+What I found: <each risky file and line, or "nothing that runs at import, collection or build time">
+What would run: <the exact commands>
+This check is a read of the diff, not a guarantee.
+```
+
+For a high-risk PR, recommend not running it locally and relying on CI or a disposable container instead. For an author who is not `MEMBER`, `OWNER` or `COLLABORATOR`, say so in the warning. Never run on your own judgment, whatever the risk level.
+
+### 6c: Run
+
+If the answer is yes:
 
 ```bash
 git worktree add ../kale-pr-<n> --detach && cd ../kale-pr-<n> && gh pr checkout <n> --repo kubeflow/kale --detach
