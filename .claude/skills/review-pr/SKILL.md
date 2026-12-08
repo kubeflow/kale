@@ -20,6 +20,10 @@ This skill reads and reports. It does not post comments, submit a review, approv
 - A finding needs evidence: a `file:line` in the PR head and a concrete input or state that goes wrong. No evidence, no finding.
 - A check that failed, was skipped or returned nothing is reported as such. It is never counted as a pass.
 
+## Model
+
+Reviews run on Claude Opus by default. Start every reviewer and challenger subagent with the Opus model, and say in the report's "Limits" section which model each one ran on. If Opus is not available, say so in the report; do not switch to another model without noting it.
+
 ## Step 1: Gather
 
 ```bash
