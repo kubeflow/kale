@@ -23,7 +23,7 @@ This skill reads and reports. It does not post comments, submit a review, approv
 ## Step 1: Gather
 
 ```bash
-gh pr view <n> --repo kubeflow/kale --json number,title,author,body,labels,baseRefName,headRefOid,files,additions,deletions,commits,reviews,comments,closingIssuesReferences
+gh pr view <n> --repo kubeflow/kale --json number,title,author,body,labels,baseRefName,headRefOid,files,additions,deletions,commits,reviews,comments
 gh pr diff <n> --repo kubeflow/kale
 gh pr checks <n> --repo kubeflow/kale
 ```
