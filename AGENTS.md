@@ -122,3 +122,4 @@ These are the rules a general-purpose agent cannot infer from the code in front 
 | Cutting or preparing a release | [RELEASE.md](RELEASE.md) |
 | Proposing a design change | [docs/proposals/NNNN-template/](docs/proposals/NNNN-template/) |
 | Reviewing a pull request | `.claude/skills/review-pr/SKILL.md` |
+| Triaging Dependabot pull requests | `.claude/skills/dependabot-sweep/SKILL.md` |
