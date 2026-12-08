@@ -1169,7 +1169,9 @@ class NotebookProcessor:
                 if isinstance(anc_step, SubPipeline):
                     # a notebook offers what its steps define, not every name
                     # they mention: one it is missing too is not one it can give
-                    marshal_candidates -= set(flakeutils.pyflakes_report(code=anc_source))
+                    marshal_candidates = marshal_candidates - set(
+                        flakeutils.pyflakes_report(code=anc_source)
+                    )
                 outs = ins_left.intersection(marshal_candidates)
                 for out_name in outs:
                     # Heuristic for type inference:
