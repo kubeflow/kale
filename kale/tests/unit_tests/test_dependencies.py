@@ -15,7 +15,9 @@
 import pytest
 
 from kale import Pipeline, Step
+from kale.common import astutils
 import kale.common.flakeutils
+from kale.step import SubPipeline
 
 
 @pytest.mark.parametrize(
@@ -481,3 +483,34 @@ def result():
     assert sorted(pipeline.get_step("step_m").outs) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").ins) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").outs) == []
+
+
+def test_dependencies_detection_keeps_marshal_candidates_of_a_notebook(
+    notebook_processor, dummy_nb_config
+):
+    """A referenced notebook offers fewer names than its source mentions, and
+    narrowing them down must not change what the source's candidates are."""
+    notebook_source = "trained_model = fit_on(training_rows)"
+    astutils.get_marshal_candidates.cache_clear()
+    candidates = set(astutils.get_marshal_candidates(notebook_source))
+    assert candidates == {"trained_model", "fit_on", "training_rows"}
+
+    pipeline = Pipeline(dummy_nb_config)
+    pipeline.add_step(Step(name="prepare", source=["training_rows = [1, 2, 3]"]))
+    pipeline.add_step(
+        SubPipeline(
+            pipeline=Pipeline(dummy_nb_config),
+            notebook_path="./trainer.ipynb",
+            source=[notebook_source],
+            name="trainer",
+        )
+    )
+    pipeline.add_step(Step(name="report", source=["print(trained_model)"]))
+    pipeline.add_edge("prepare", "trainer")
+    pipeline.add_edge("trainer", "report")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection()
+    assert pipeline.get_step("trainer").outs == ["trained_model"]
+
+    assert set(astutils.get_marshal_candidates(notebook_source)) == candidates
