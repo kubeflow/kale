@@ -16,20 +16,28 @@ import { Notebook, NotebookPanel } from '@jupyterlab/notebook';
 import CellUtils from './CellUtils';
 import { RESERVED_CELL_NAMES } from '../widgets/cell-metadata/CellMetadataEditor';
 import { KALE_TAG_PREFIXES } from '../widgets/cell-metadata/constants';
+import {
+  CELL_TAG_PREFIXES,
+  NOTEBOOK_PATH_KEY,
+  RESERVED_CELL_NAME,
+  TAG_DISABLED_VALUE,
+  TAG_ENABLED_VALUE,
+  TAG_SEPARATOR,
+} from './sharedConstants';
 
-const IMAGE_TAG = 'image:';
-const CACHE_TAG = 'cache:';
-const SECRET_TAG = 'secret:';
-const CACHE_ENABLED_VALUE = 'enabled';
-const REPORT_TAG = 'report:';
-const REPORT_ENABLED_VALUE = 'enabled';
+const STEP_TAG = CELL_TAG_PREFIXES.step;
+const PREV_TAG = CELL_TAG_PREFIXES.prev;
+const LIMIT_TAG = CELL_TAG_PREFIXES.limit;
+const SECRET_TAG = CELL_TAG_PREFIXES.secret;
+const IMAGE_TAG = CELL_TAG_PREFIXES.image;
+const CACHE_TAG = CELL_TAG_PREFIXES.cache;
+const REPORT_TAG = CELL_TAG_PREFIXES.report;
+const NOTEBOOK_PREFIX = CELL_TAG_PREFIXES.notebook;
 
 export interface ISecretRef {
   secretName: string;
   secretKey: string;
 }
-
-const NOTEBOOK_PREFIX = 'notebook:';
 
 interface IKaleCellTags {
   stepName: string;
@@ -91,7 +99,7 @@ export default class TagsUtils {
       if (
         mt &&
         mt.stepName &&
-        mt.stepName !== 'skip' &&
+        mt.stepName !== RESERVED_CELL_NAME.skip &&
         mt.stepName !== ''
       ) {
         return mt.stepName;
@@ -121,24 +129,24 @@ export default class TagsUtils {
         if (v.startsWith(NOTEBOOK_PREFIX)) {
           return v;
         }
-        if (v.startsWith('step:')) {
-          return v.replace('step:', '');
+        if (v.startsWith(STEP_TAG)) {
+          return v.replace(STEP_TAG, '');
         }
       }).filter(v => v !== undefined);
 
       const prevs = tags
         .filter(v => {
-          return v.startsWith('prev:');
+          return v.startsWith(PREV_TAG);
         })
         .map(v => {
-          return v.replace('prev:', '');
+          return v.replace(PREV_TAG, '');
         });
 
       const limits: { [id: string]: string } = {};
       tags
-        .filter(v => v.startsWith('limit:'))
+        .filter(v => v.startsWith(LIMIT_TAG))
         .map(lim => {
-          const values = lim.split(':');
+          const values = lim.split(TAG_SEPARATOR);
           // get the limit key and value
           if (values[1] && values[2]) {
             limits[values[1]] = values[2];
@@ -149,7 +157,7 @@ export default class TagsUtils {
       tags
         .filter(v => v.startsWith(SECRET_TAG))
         .map(s => {
-          const values = s.split(':');
+          const values = s.split(TAG_SEPARATOR);
           // secret:<secretName>:<secretKey>:<envName>
           secrets[values[3]] = { secretName: values[1], secretKey: values[2] };
         });
@@ -158,7 +166,7 @@ export default class TagsUtils {
       let baseImage: string | undefined;
       const imageTag = tags.find(v => v.startsWith(IMAGE_TAG));
       if (imageTag) {
-        // Remove 'image:' prefix to get the full image string
+        // Remove the `image:` prefix to get the full image string
         baseImage = imageTag.substring(IMAGE_TAG.length);
       }
 
@@ -167,7 +175,7 @@ export default class TagsUtils {
       const cacheTag = tags.find(v => v.startsWith(CACHE_TAG));
       if (cacheTag) {
         const cacheValue = cacheTag.substring(CACHE_TAG.length);
-        enableCaching = cacheValue === CACHE_ENABLED_VALUE ? true : false;
+        enableCaching = cacheValue === TAG_ENABLED_VALUE ? true : false;
       }
 
       // Parse report tag
@@ -175,7 +183,7 @@ export default class TagsUtils {
       const reportTag = tags.find(v => v.startsWith(REPORT_TAG));
       if (reportTag) {
         const reportValue = reportTag.substring(REPORT_TAG.length);
-        generateHtmlReport = reportValue === REPORT_ENABLED_VALUE ? true : false;
+        generateHtmlReport = reportValue === TAG_ENABLED_VALUE ? true : false;
       }
 
       const stepName = b_name[0] || '';
@@ -185,7 +193,7 @@ export default class TagsUtils {
           (CellUtils.getCellMetaData(
             notebook,
             index,
-            'notebook_path',
+            NOTEBOOK_PATH_KEY,
           ) as unknown as string) || undefined;
       }
 
@@ -231,7 +239,7 @@ export default class TagsUtils {
         CellUtils.setCellMetaData(
           notebookPanel,
           index,
-          'notebook_path',
+          NOTEBOOK_PATH_KEY,
           metadata.notebookPath,
         );
       }
@@ -239,7 +247,7 @@ export default class TagsUtils {
       // The cell is no longer a reference, so the path it pointed at is stale.
       // Drop it here, where the tags are rewritten, so the two cannot disagree
       // about whether this cell still references a notebook.
-      CellUtils.deleteCellMetaData(notebookPanel, index, 'notebook_path');
+      CellUtils.deleteCellMetaData(notebookPanel, index, NOTEBOOK_PATH_KEY);
     }
 
     // Phase 2: rebuild the Kale tags and write them to the cell.
@@ -249,27 +257,27 @@ export default class TagsUtils {
       !RESERVED_CELL_NAMES.includes(metadata.stepName) &&
       !metadata.stepName.startsWith(NOTEBOOK_PREFIX)
     ) {
-      nb = 'step:' + nb;
+      nb = STEP_TAG + nb;
     }
     const stepDependencies = metadata.prevStepNames || [];
     const limits = metadata.limits || {};
     const secrets = metadata.secrets || {};
     const baseImage = metadata.baseImage;
     const tags = [nb]
-      .concat(stepDependencies.map(v => 'prev:' + v))
+      .concat(stepDependencies.map(v => PREV_TAG + v))
       .concat(
         Object.keys(limits)
           .filter(lim => limits[lim] && String(limits[lim]).trim() !== '')
-          .map(lim => 'limit:' + lim + ':' + limits[lim]),
+          .map(lim => LIMIT_TAG + lim + TAG_SEPARATOR + limits[lim]),
       )
       .concat(
         Object.keys(secrets).map(
           env =>
             SECRET_TAG +
             secrets[env].secretName +
-            ':' +
+            TAG_SEPARATOR +
             secrets[env].secretKey +
-            ':' +
+            TAG_SEPARATOR +
             env,
         ),
       );
@@ -281,12 +289,20 @@ export default class TagsUtils {
 
     // Add cache tag if specified
     if (metadata.enableCaching !== undefined) {
-      tags.push(CACHE_TAG + (metadata.enableCaching ? 'enabled' : 'disabled'));
+      tags.push(
+        CACHE_TAG +
+          (metadata.enableCaching ? TAG_ENABLED_VALUE : TAG_DISABLED_VALUE),
+      );
     }
 
     // Add report tag if specified
     if (metadata.generateHtmlReport !== undefined) {
-      tags.push(REPORT_TAG + (metadata.generateHtmlReport ? 'enabled' : 'disabled'));
+      tags.push(
+        REPORT_TAG +
+          (metadata.generateHtmlReport
+            ? TAG_ENABLED_VALUE
+            : TAG_DISABLED_VALUE),
+      );
     }
 
     // Keep the tags this editor does not manage (e.g. `annotation:`, `label:`
@@ -334,15 +350,15 @@ export default class TagsUtils {
       // new one.
       const newTags: string[] = (tags || [])
         .map(t => {
-          if (t === 'prev:' + oldStepName) {
+          if (t === PREV_TAG + oldStepName) {
             return RESERVED_CELL_NAMES.includes(newStepName)
               ? ''
-              : 'prev:' + newStepName;
+              : PREV_TAG + newStepName;
           } else {
             return t;
           }
         })
-        .filter(t => t !== '' && t !== 'prev:');
+        .filter(t => t !== '' && t !== PREV_TAG);
       allPromises.push(
         CellUtils.setCellMetaData(notebookPanel, i, 'tags', newTags),
       );
@@ -390,8 +406,8 @@ export default class TagsUtils {
       ) || [];
 
     // Extract the step name from 'step:<name>' tag before wiping
-    const stepTag = currentTags.find(tag => tag.startsWith('step:'));
-    const clearedStepName = stepTag ? stepTag.replace('step:', '') : null;
+    const stepTag = currentTags.find(tag => tag.startsWith(STEP_TAG));
+    const clearedStepName = stepTag ? stepTag.replace(STEP_TAG, '') : null;
 
     // Clear all Kale tags from the active cell
     const filteredTags = currentTags.filter(
@@ -401,7 +417,7 @@ export default class TagsUtils {
     // `notebook_path` is not a tag, so the filter above cannot reach it.
     // Clearing a reference cell has to remove it too, or the cell reads as
     // cleared while still carrying the path it referenced.
-    CellUtils.deleteCellMetaData(notebook, activeCellIndex, 'notebook_path');
+    CellUtils.deleteCellMetaData(notebook, activeCellIndex, NOTEBOOK_PATH_KEY);
 
     CellUtils.setCellMetaData(
       notebook,

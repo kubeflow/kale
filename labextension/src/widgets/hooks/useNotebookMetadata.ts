@@ -32,8 +32,7 @@ import {
 import { useNotebookLoader } from './useNotebookLoader';
 import { useNotebookMetadataPersistence } from './useNotebookMetadataPersistence';
 import { useEnableByDefaultEffect } from './useEnableByDefaultEffect';
-
-const KALE_NOTEBOOK_METADATA_KEY = 'kubeflow_notebook';
+import { NB_METADATA_KEY } from '../../lib/sharedConstants';
 
 export interface INotebookMetadataState {
   metadata: IKaleNotebookMetadata;
@@ -149,7 +148,7 @@ export function useNotebookMetadata({
     kernel,
     enableKaleByDefault,
     isEnabled,
-    metadataKey: KALE_NOTEBOOK_METADATA_KEY,
+    metadataKey: NB_METADATA_KEY,
     setters: {
       setMetadata,
       setExperiments,
@@ -174,7 +173,7 @@ export function useNotebookMetadata({
   useNotebookMetadataPersistence({
     tracker,
     metadata,
-    metadataKey: KALE_NOTEBOOK_METADATA_KEY,
+    metadataKey: NB_METADATA_KEY,
   });
 
   return {
