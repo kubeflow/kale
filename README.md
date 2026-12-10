@@ -1,12 +1,12 @@
 
 # Kubeflow Kale
 [![PyPI version](https://img.shields.io/pypi/v/kubeflow-kale?color=%2334D058&label=pypi%20package)](https://pypi.org/project/kubeflow-kale/)
-[![License](https://img.shields.io/github/license/kubeflow-kale/kale)](https://github.com/kubeflow-kale/kale/blob/main/LICENSE)
+[![License](https://img.shields.io/github/license/kubeflow/kale)](https://github.com/kubeflow/kale/blob/main/LICENSE)
 [![CI](https://github.com/kubeflow/kale/workflows/CI/badge.svg)](https://github.com/kubeflow/kale/actions)
 [![Join Slack](https://img.shields.io/badge/Join_Slack-blue?logo=slack)](https://www.kubeflow.org/docs/about/community/#kubeflow-slack-channels)
 
 <p>
-  <img alt="Kale Logo" src="https://raw.githubusercontent.com/kubeflow-kale/kale/master/docs/imgs/kale_logo.png" height="130">
+  <img alt="Kale Logo" src="https://raw.githubusercontent.com/kubeflow/kale/main/docs/imgs/kale_logo.png" height="130">
 </p>
 <h4 >Turn Jupyter Notebooks into ML Pipelines — In One Click</h4>
 
@@ -15,13 +15,14 @@
 </p>
 
 <p>
-  📍 <a href="./docs/source/roadmap.md">See our Roadmap</a> for what's coming next.
+  📍 <a href="./ROADMAP.md">See our Roadmap</a> for what's coming next.
 </p>
 
 ---
 
 Latest News 🔥
 
+- [2026/09] Kubeflow Kale v2.3 is released!
 - [2026/08] Kubeflow Kale v2.2 is released!
 - [2026/06] Kubeflow Kale v2.1 is released!
 - [2026/04] Kubeflow Kale v2.0 is officially released with support for Kubeflow Pipelines 2.16.0!
@@ -74,8 +75,8 @@ Watch how to use Kale convert a notebook to a pipeline in minutes:
 ### Quick Install
 
 ```bash
-# Clone and set up (v2.0 coming soon to PyPI)
-git clone https://github.com/kubeflow-kale/kale.git
+# Clone and set up
+git clone https://github.com/kubeflow/kale.git
 cd kale && make dev
 
 # Launch JupyterLab with Kale
@@ -129,7 +130,7 @@ jupyter lab
 
 You can install Kale directly from the sources:
 ```
-git clone https://github.com/kubeflow-kale/kale.git
+git clone https://github.com/kubeflow/kale.git
 make clean && make dev && make jupyter-kfp
 ```
 See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
@@ -156,7 +157,7 @@ make docker-run                                             # Start container
 We'd love to have you!
 
 - **Questions?** Join [#kubeflow](https://www.kubeflow.org/docs/about/community/#kubeflow-slack-channels) on Slack
-- **Found a bug?** [Open an issue](https://github.com/kubeflow-kale/kale/issues)
+- **Found a bug?** [Open an issue](https://github.com/kubeflow/kale/issues)
 - **New here?** Check out our [good first issues](https://github.com/kubeflow/kale/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22) — a great way to start contributing!
 - **Want to contribute?** See [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -171,13 +172,13 @@ We'd love to have you!
 
 <p align="center">
   <b>Ready to simplify your ML workflow?</b><br>
-  <a href="#get-started">Get started now</a> · <a href="https://github.com/kubeflow-kale/kale/issues/457">Road to 2.0</a> · <a href="https://www.kubeflow.org/docs/about/community/#kubeflow-slack-channels">Join Slack</a>
+  <a href="#get-started">Get started now</a> · <a href="./ROADMAP.md">Roadmap</a> · <a href="https://www.kubeflow.org/docs/about/community/#kubeflow-slack-channels">Join Slack</a>
 </p>
 
 ## Contributors
 
 Thanks to everyone who has contributed to Kale!
 
-<a href="https://github.com/kubeflow-kale/kale/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=kubeflow-kale/kale" />
+<a href="https://github.com/kubeflow/kale/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=kubeflow/kale" />
 </a>
