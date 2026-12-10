@@ -50,26 +50,6 @@ def walk(node, stop_at=(), ignore=()):
         yield node
 
 
-def get_list_tuple_names(node):
-    """Get all names of a tuple or list. Recursive method.
-
-    Args:
-        node: a ast.Tuple or ast.List node
-
-    Returns: a list of all names of the tuple
-
-    """
-    assert isinstance(node, ast.Tuple | ast.List)
-    names = []
-    for _n in node.elts:
-        if isinstance(_n, ast.Tuple | ast.List):
-            # recursive call
-            names.extend(get_list_tuple_names(_n))
-        elif isinstance(_n, ast.Name):
-            names.append(_n.id)
-    return names
-
-
 @lru_cache(maxsize=128)
 def get_marshal_candidates(code):
     """Get all the names that could be selected as objects to be marshalled.
@@ -92,10 +72,8 @@ def get_marshal_candidates(code):
         - ast.ImportFrom
         - ast.Tuple
 
-    Ast nodes that create local contexts must be excluded from the search, as
-    they can crete local variables that alias global ones. These nodes include
-    ast.FunctionDef, ast.ClassDef, context manager names and list and dict
-    comprehensions variables.
+    Names local to functions, classes, comprehensions and lambdas are
+    excluded, as they can alias global ones that an ancestor provides.
 
     Args:
         code (str): multiple string representing Python code
@@ -116,40 +94,93 @@ def get_marshal_candidates(code):
     # Note #3: Magic commands are preserved in the resulting Python executable,
     #  they are commented just here in order to make AST run.
     commented_code = utils.comment_magic_commands(code)
-    # need to exclude all the nodes that mights *define* variables in a local
-    # scope. For example, a function may define a variable x that is aliasing
-    # a global variable x, and we don't want to marshal it in that step, but
-    # from the step that defines the global x.
-    # TODO: Search for all possible python nodes that define local vars.
-    #  List comprehensions ([i for i in list])
-    #  Dict comprehensions
-    #  Exception handling?
-    #  Decorators?
-    #  Context manager (just the alias)
-    contexts = (
-        ast.FunctionDef,
-        ast.AsyncFunctionDef,
-        ast.ClassDef,
-    )
     tree = ast.parse(commented_code)
     for block in tree.body:
-        for node in walk(block, stop_at=contexts):
-            if isinstance(node, contexts):
-                names.add(node.name)
-            if isinstance(node, ast.Name):
-                names.add(node.id)
-            if isinstance(
-                node,
-                ast.Import | ast.ImportFrom,
-            ):
-                for _n in node.names:
-                    if _n.asname is None:
-                        names.add(_n.name)
-                    else:
-                        names.add(_n.asname)
-            if isinstance(node, ast.Tuple | ast.List):
-                names.update(get_list_tuple_names(node))
+        _collect_global_names(block, frozenset(), names)
     return names
+
+
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _target_names(node):
+    """Names bound by an assignment target such as ``a`` or ``(a, *b)``.
+
+    Only stored names count: in a target like ``d[k]`` the names ``d`` and
+    ``k`` are read, not bound.
+    """
+    return {
+        n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    }
+
+
+def _walrus_targets(node):
+    """Names bound by walrus expressions in ``node``, outside nested lambdas."""
+    targets = set()
+    todo = [node]
+    while todo:
+        current = todo.pop()
+        if isinstance(current, ast.NamedExpr):
+            targets.add(current.target.id)
+        todo.extend(
+            child for child in ast.iter_child_nodes(current) if not isinstance(child, ast.Lambda)
+        )
+    return targets
+
+
+def _collect_global_names(node, hidden, names):
+    """Add to ``names`` the names ``node`` uses or binds in the global scope.
+
+    Functions and classes contribute only their own name: their bodies are
+    local scopes. Comprehension targets, lambda parameters and walrus targets
+    inside a lambda are local too, so they are ``hidden`` inside those nodes
+    and do not shadow a global of the same name that an ancestor step
+    provides. Any other walrus target binds in the enclosing scope.
+    """
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        names.add(node.name)
+        return
+    if isinstance(node, ast.Import | ast.ImportFrom):
+        names.update(alias.asname or alias.name for alias in node.names)
+        return
+    if isinstance(node, ast.Name):
+        if node.id not in hidden:
+            names.add(node.id)
+        return
+    if isinstance(node, ast.NamedExpr):
+        if node.target.id not in hidden:
+            names.add(node.target.id)
+        _collect_global_names(node.value, hidden, names)
+        return
+    if isinstance(node, ast.AnnAssign) and node.value is None and isinstance(node.target, ast.Name):
+        # A bare annotation binds nothing, so only the annotation is read
+        _collect_global_names(node.annotation, hidden, names)
+        return
+    if isinstance(node, ast.Lambda):
+        args = node.args
+        for default in args.defaults + [d for d in args.kw_defaults if d]:
+            _collect_global_names(default, hidden, names)
+        params = args.posonlyargs + args.args + args.kwonlyargs
+        params += [a for a in (args.vararg, args.kwarg) if a]
+        local = hidden | {param.arg for param in params} | _walrus_targets(node.body)
+        _collect_global_names(node.body, local, names)
+        return
+    if isinstance(node, _COMPREHENSIONS):
+        local = set(hidden)
+        for index, generator in enumerate(node.generators):
+            # The first iterable is evaluated in the enclosing scope
+            _collect_global_names(generator.iter, hidden if index == 0 else local, names)
+            local |= _target_names(generator.target)
+            # Names the target reads, like ``d`` and ``k`` in ``d[k]``
+            _collect_global_names(generator.target, local, names)
+            for condition in generator.ifs:
+                _collect_global_names(condition, local, names)
+        elements = (node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,)
+        for element in elements:
+            _collect_global_names(element, local, names)
+        return
+    for child in ast.iter_child_nodes(node):
+        _collect_global_names(child, hidden, names)
 
 
 def parse_functions(code):
