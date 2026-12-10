@@ -149,8 +149,9 @@ def test_output_flag_without_manifest_format_rejected(capsys):
     )
 
 
-def test_output_path_flag_still_resolves_to_notebook_output_path():
-    """--output still abbreviates --output_path, not --manifest-output.
+@pytest.mark.parametrize("abbreviation", ["--output", "--out"])
+def test_output_path_flag_still_resolves_to_notebook_output_path(abbreviation):
+    """--output and --out still abbreviate --output_path, not --manifest-output.
 
     Before the --output/--manifest-output rename, --output_path was the only
     --out* flag, so argparse's abbreviation matching let --output (and --out)
@@ -166,7 +167,7 @@ def test_output_path_flag_still_resolves_to_notebook_output_path():
     mock_processor.get_imports_and_functions.return_value = ""
 
     with (
-        patch.object(sys, "argv", ["kale", "--nb", "notebook.ipynb", "--output", "custom/dsl/"]),
+        patch.object(sys, "argv", ["kale", "--nb", "notebook.ipynb", abbreviation, "custom/dsl/"]),
         patch("kale.cli.NotebookProcessor", return_value=mock_processor) as mock_processor_cls,
         patch("kale.cli.Compiler") as mock_compiler_cls,
         patch("kale.cli.kfputils.compile_pipeline"),

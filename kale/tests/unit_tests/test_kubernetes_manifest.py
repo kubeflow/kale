@@ -15,6 +15,7 @@
 """Tests for compile_pipeline_to_manifests."""
 
 import os
+import tempfile
 
 from kfp.compiler import KubernetesManifestOptions
 import pytest
@@ -129,3 +130,49 @@ def test_mismatched_pipeline_name_raises(dsl_script):
     options = KubernetesManifestOptions(pipeline_name="from-options")
     with pytest.raises(ValueError, match="does not match"):
         kfputils.compile_pipeline_to_manifests(dsl_script, "from-arg", options)
+
+
+def test_display_names_with_yaml_special_characters_round_trip(dsl_script):
+    """Display names with quotes, colons and newlines survive into valid YAML."""
+    display_name = 'Churn: "weekly" run\nsecond line'
+    options = KubernetesManifestOptions(
+        pipeline_name="weekly-churn",
+        pipeline_display_name=display_name,
+        pipeline_version_display_name=display_name,
+        include_pipeline_manifest=True,
+    )
+    result = kfputils.compile_pipeline_to_manifests(dsl_script, "weekly-churn", options)
+
+    with open(result) as f:
+        docs = list(yaml.safe_load_all(f))
+    pipeline_doc = next(d for d in docs if d["kind"] == "Pipeline")
+    version_doc = next(d for d in docs if d["kind"] == "PipelineVersion")
+    assert pipeline_doc["spec"]["displayName"] == display_name
+    assert version_doc["spec"]["displayName"] == display_name
+
+
+def test_temporary_import_directory_is_removed(dsl_script, monkeypatch):
+    """The temp dir the DSL script is imported from does not outlive the compile."""
+    created = []
+    real_temporary_directory = tempfile.TemporaryDirectory
+
+    def recording_temporary_directory(*args, **kwargs):
+        tmp = real_temporary_directory(*args, **kwargs)
+        created.append(tmp.name)
+        return tmp
+
+    monkeypatch.setattr(kfputils.tempfile, "TemporaryDirectory", recording_temporary_directory)
+    options = KubernetesManifestOptions(pipeline_name="weekly-churn")
+    kfputils.compile_pipeline_to_manifests(dsl_script, "weekly-churn", options)
+
+    assert len(created) == 1
+    assert not os.path.exists(created[0])
+
+
+def test_unloadable_dsl_script_raises_import_error(dsl_script, monkeypatch):
+    """A DSL script importlib cannot build a loader for fails with a clear error."""
+    monkeypatch.setattr(kfputils.importlib.util, "spec_from_file_location", lambda *a: None)
+    options = KubernetesManifestOptions(pipeline_name="weekly-churn")
+
+    with pytest.raises(ImportError, match="Could not load the generated DSL module"):
+        kfputils.compile_pipeline_to_manifests(dsl_script, "weekly-churn", options)
