@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run kale:*)",
+      "Bash(make help)",
+      "Bash(make test-backend)",
+      "Bash(make test-backend-unit)",
+      "Bash(make test-labextension)",
+      "Bash(make lint)",
+      "Bash(make lint-backend)",
+      "Bash(make lint-labextension)",
+      "Bash(make format-backend)",
+      "Bash(make format-labextension)",
+      "Bash(make check-versions)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr comment:*)",
+      "Bash(gh pr review:*)",
+      "Bash(gh pr close:*)",
+      "Bash(gh issue create:*)",
+      "Bash(gh issue comment:*)",
+      "Bash(make release:*)",
+      "Bash(make kfp-dev-delete:*)",
+      "Edit(.github/workflows/**)",
+      "Write(.github/workflows/**)"
+    ],
+    "deny": [
+      "Bash(gh pr merge:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push --force origin:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git commit -n:*)"
+    ]
+  }
+}
