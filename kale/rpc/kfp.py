@@ -44,10 +44,9 @@ def _handle_unreachable_kfp(func):
     def wrapper(request, *args, **kwargs):
         try:
             return func(request, *args, **kwargs)
-        except _KFP_CONNECTION_ERRORS:
-            request.log.exception(
-                "RPC function '%s' failed because KFP is not reachable", func.__name__
-            )
+        except _KFP_CONNECTION_ERRORS as e:
+            # No logging here: `kale.rpc.run.run` already logs every RPCError
+            # with its traceback, which includes the chained connection error.
             raise RPCServiceUnavailableError(
                 message="KFP is not reachable.",
                 # The frontend prefers showing `details` over `message` alone,
@@ -58,7 +57,7 @@ def _handle_unreachable_kfp(func):
                     f"more information under {KALE_LOG_FILE}"
                 ),
                 trans_id=request.trans_id,
-            )
+            ) from e
 
     return wrapper
 
@@ -80,7 +79,8 @@ def ping(request):
         return False
 
 
-@_handle_unreachable_kfp
+# Not decorated: on notebook open the panel expects an empty list, not an
+# error, when KFP is unreachable, so this function swallows every failure.
 def list_experiments(request):
     """List Kubeflow Pipelines experiments.
 
