@@ -561,6 +561,32 @@ def test_mixed_composition_compiles_with_kfp_compiler(tmp_path, monkeypatch):
     assert "dag" not in spec["components"]["comp-report-step"]
 
 
+def test_composition_compiles_to_kubernetes_manifests(tmp_path, monkeypatch):
+    """The manifest path carries a composition's per-notebook modules along, so
+    the PipelineVersion holds one nested sub-DAG per referenced notebook."""
+    from kfp.compiler import KubernetesManifestOptions
+
+    _producer_consumer(tmp_path)
+    root = tmp_path / "root.ipynb"
+    _write_nb(
+        root,
+        "root",
+        [_ref("producer", "./producer.ipynb"), _ref("consumer", "./consumer.ipynb")],
+    )
+
+    monkeypatch.chdir(tmp_path)
+    _, dsl_path = _compile(root)
+    options = KubernetesManifestOptions(pipeline_name="root")
+    manifest_path = kfputils.compile_pipeline_to_manifests(dsl_path, "root", options)
+
+    with open(manifest_path) as f:
+        docs = list(yaml.safe_load_all(f))
+    version = next(d for d in docs if d["kind"] == "PipelineVersion")
+    spec = version["spec"]["pipelineSpec"]
+    assert set(spec["root"]["dag"]["tasks"]) == {"producer", "consumer"}
+    assert "dag" in spec["components"]["comp-producer"]
+
+
 def test_a_notebook_without_references_is_unaffected(tmp_path, monkeypatch):
     """A plain notebook keeps Kale's explicit `prev:` semantics: no edges are
     inferred between its steps."""
