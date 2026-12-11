@@ -561,6 +561,23 @@ def test_mixed_composition_compiles_with_kfp_compiler(tmp_path, monkeypatch):
     assert "dag" not in spec["components"]["comp-report-step"]
 
 
+def test_recompiling_picks_up_an_edited_referenced_notebook(tmp_path, monkeypatch):
+    """The panel compiles every time in the same kernel, so a second compile
+    must not reuse the referenced notebook's module from the first one."""
+    root = tmp_path / "root.ipynb"
+    _write_nb(root, "root", [_ref("sub", "./sub.ipynb")])
+    monkeypatch.chdir(tmp_path)
+
+    def compiled_sub_tasks(step_name):
+        _write_nb(tmp_path / "sub.ipynb", "sub", [([f"step:{step_name}"], "result = 42")])
+        _, dsl_path = _compile(root)
+        spec = next(yaml.safe_load_all(open(kfputils.compile_pipeline(dsl_path, "root"))))
+        return sorted(spec["components"]["comp-sub"]["dag"]["tasks"])
+
+    assert compiled_sub_tasks("first") == ["first-step"]
+    assert compiled_sub_tasks("second") == ["second-step"]
+
+
 def test_a_notebook_without_references_is_unaffected(tmp_path, monkeypatch):
     """A plain notebook keeps Kale's explicit `prev:` semantics: no edges are
     inferred between its steps."""
