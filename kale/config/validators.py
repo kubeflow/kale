@@ -142,7 +142,7 @@ class K8sAnnotationKeyValidator(RegexValidator):
 class K8sAnnotationsValidator(DictValidator):
     """Validates a K8s annotations dictionary."""
 
-    key_validator = K8sAnnotationKeyValidator
+    key_validator = K8sAnnotationKeyValidator()
     value_validator = TypeValidator(str)
 
 
@@ -163,8 +163,8 @@ class K8sLimitValueValidator(RegexValidator):
 class K8sLimitsValidator(DictValidator):
     """Validates a K8s limits dictionary."""
 
-    key_validator = K8sLimitKeyValidator
-    value_validator = K8sLimitValueValidator
+    key_validator = K8sLimitKeyValidator()
+    value_validator = K8sLimitValueValidator()
 
 
 class K8sLabelKeyValidator(K8sAnnotationKeyValidator):
@@ -176,7 +176,7 @@ class K8sLabelKeyValidator(K8sAnnotationKeyValidator):
 class K8sLabelsValidator(DictValidator):
     """Validates a K8s labels dictionary."""
 
-    key_validator = K8sLabelKeyValidator
+    key_validator = K8sLabelKeyValidator()
     value_validator = TypeValidator(str)
 
 
