@@ -295,3 +295,32 @@ def test_compiler_includes_html_report_when_explicitly_enabled():
 
     assert "my_step_html_report: Output[HTML]" in component_code
     assert "_kale_html_artifact = _kale_run_code(_kale_blocks)" in component_code
+
+
+def test_read_notebook_rejects_a_file_that_is_not_a_notebook(tmp_path):
+    """A path that is not a notebook raises a Kale error naming the path only."""
+    not_a_notebook = tmp_path / "notes.txt"
+    secret = "this is not json and must not be echoed"
+    not_a_notebook.write_text(secret)
+
+    proc = NotebookProcessor.__new__(NotebookProcessor)
+    proc.nb_path = str(not_a_notebook)
+
+    with pytest.raises(ValueError) as excinfo:
+        proc._read_notebook()
+
+    message = str(excinfo.value)
+    assert str(not_a_notebook) in message
+    assert "not a valid notebook" in message
+    assert secret not in message
+
+
+def test_read_notebook_reports_a_missing_path(tmp_path):
+    """The existing missing-file message is unchanged."""
+    missing = tmp_path / "absent.ipynb"
+
+    proc = NotebookProcessor.__new__(NotebookProcessor)
+    proc.nb_path = str(missing)
+
+    with pytest.raises(ValueError, match="could not find a notebook at path"):
+        proc._read_notebook()
