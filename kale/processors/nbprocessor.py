@@ -230,7 +230,16 @@ class NotebookProcessor:
     def _read_notebook(self):
         if not os.path.exists(self.nb_path):
             raise ValueError(f"NotebookProcessor could not find a notebook at path {self.nb_path}")
-        return nb.read(self.nb_path, as_version=nb.NO_CONVERT)
+        try:
+            return nb.read(self.nb_path, as_version=nb.NO_CONVERT)
+        except (nb.reader.NotJSONError, nb.ValidationError):
+            # nbformat quotes the start of the file it could not parse, which is
+            # both unhelpful and a way to echo arbitrary file contents into the
+            # error. Name the path instead.
+            raise ValueError(
+                f"NotebookProcessor could not read a notebook at path {self.nb_path}: "
+                "the file is not a valid notebook"
+            ) from None
 
     def run(self) -> Pipeline:
         """Process the notebook into a Pipeline object."""
