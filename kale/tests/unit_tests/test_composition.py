@@ -576,3 +576,25 @@ def test_a_notebook_without_references_is_unaffected(tmp_path, monkeypatch):
 
     assert set(pipeline.edges) == set()
     assert pipeline.get_step("one").outs == []
+
+
+def test_root_step_reads_a_parameter_declared_in_a_referenced_notebook(tmp_path, monkeypatch):
+    """A parameter a referenced notebook declares reaches a root step."""
+    _write_nb(
+        tmp_path / "child.ipynb",
+        "child",
+        [(["pipeline-parameters"], "epochs = 3"), (["step:train"], "print(epochs)")],
+    )
+    _write_nb(
+        tmp_path / "root.ipynb",
+        "root",
+        [_ref("child", "./child.ipynb"), (["step:report"], "print(epochs)")],
+    )
+
+    pipeline, dsl = _compile(tmp_path / "root.ipynb")
+
+    assert "epochs" in pipeline.pipeline_parameters
+    source = open(dsl).read()
+    assert "def auto_generated_pipeline(epochs: int = 3)" in source
+    assert "def report_step(" in source
+    assert "epochs: int = 3" in source

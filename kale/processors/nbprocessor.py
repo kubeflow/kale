@@ -282,8 +282,10 @@ class NotebookProcessor:
 
         self.parse_pipeline_parameters(pipeline_parameters_source)
         # a referenced notebook is processed before this notebook's own
-        # parameters are known, so they are handed down here
+        # parameters are known, so they are handed down here, and any parameter
+        # a referenced notebook declares is taken up in return
         self.propagate_pipeline_parameters()
+        self.collect_subpipeline_parameters()
         # get a list of variables that need to be logged as pipeline metrics
         pipeline_metrics = astutils.parse_metrics_print_statements(pipeline_metrics_source)
 
@@ -553,6 +555,25 @@ class NotebookProcessor:
                     **node.pipeline.pipeline_parameters,
                     **self.pipeline.pipeline_parameters,
                 }
+
+    def collect_subpipeline_parameters(self):
+        """Take up the pipeline parameters declared by referenced notebooks.
+
+        The reverse of :meth:`propagate_pipeline_parameters`: a composition
+        exposes one set of parameters, so a parameter a referenced notebook
+        declares is exposed by the root as well. Without this a root step that
+        reads it is compiled as if the name were undefined, and the generated
+        component references a name nothing binds.
+
+        Where two notebooks declare the same name the first one wins, and the
+        referenced notebook's own value stays its default when it is compiled
+        on its own.
+        """
+        for node in self.pipeline.steps:
+            if not isinstance(node, SubPipeline):
+                continue
+            for name, param in node.pipeline.pipeline_parameters.items():
+                self.pipeline.pipeline_parameters.setdefault(name, param)
 
     def propagate_subpipeline_boundaries(self):
         """Push a referenced notebook's boundary variables onto its own steps.
