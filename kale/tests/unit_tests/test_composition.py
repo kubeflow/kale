@@ -576,3 +576,23 @@ def test_a_notebook_without_references_is_unaffected(tmp_path, monkeypatch):
 
     assert set(pipeline.edges) == set()
     assert pipeline.get_step("one").outs == []
+
+
+def test_magics_in_a_referenced_notebook(tmp_path, monkeypatch):
+    """IPython magics in a referenced notebook do not break boundary detection."""
+    _write_nb(
+        tmp_path / "producer.ipynb",
+        "producer",
+        [(["step:load"], "%matplotlib inline\ndataset = [1, 2]")],
+    )
+    _write_nb(tmp_path / "consumer.ipynb", "consumer", [(["step:consume"], "print(len(dataset))")])
+    root = tmp_path / "root.ipynb"
+    _write_nb(
+        root, "root", [_ref("producer", "./producer.ipynb"), _ref("consumer", "./consumer.ipynb")]
+    )
+
+    monkeypatch.chdir(tmp_path)
+    _, pipeline = _process(root)
+
+    assert pipeline.get_step("producer").outs == ["dataset"]
+    assert pipeline.get_step("consumer").ins == ["dataset"]

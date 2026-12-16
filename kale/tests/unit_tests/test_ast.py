@@ -235,6 +235,18 @@ def foo():
     assert kale_ast.get_function_calls(code) == {"print"}
 
 
+@pytest.mark.parametrize(
+    "magic",
+    ["%matplotlib inline", "%env FOO=1", "%%capture out", "%time x = 1"],
+)
+def test_parse_functions_and_calls_with_magics(magic):
+    """IPython magics in a cell must not make the parsers fail."""
+    code = f"{magic}\ndef foo():\n    return 1\nx = foo()\n"
+
+    assert kale_ast.parse_functions(code) == {"foo": "def foo():\n    return 1\n"}
+    assert kale_ast.get_function_calls(code) == {"foo"}
+
+
 def test_get_function_source():
     """Test that the function source is properly retrieved."""
 

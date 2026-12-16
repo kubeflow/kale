@@ -16,6 +16,8 @@ import re
 
 from pyflakes import api as pyflakes_api, reporter as pyflakes_reporter
 
+from kale.common import utils
+
 
 class StreamList:
     """Simulate a file object to store Flakes' report streams."""
@@ -48,7 +50,7 @@ def pyflakes_report(code):
     flakes_stdout = StreamList()
     flakes_stderr = StreamList()
     rep = pyflakes_reporter.Reporter(flakes_stdout.reset(), flakes_stderr.reset())
-    pyflakes_api.check(code, filename="kale", reporter=rep)
+    pyflakes_api.check(utils.comment_magic_commands(code), filename="kale", reporter=rep)
 
     # the stderr stream should be used just for compilation error, so if any
     # message is found in the stderr stream, raise an exception
