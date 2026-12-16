@@ -13,11 +13,16 @@
 # limitations under the License.
 
 import ast
+import os
+import textwrap
 from types import SimpleNamespace
+from unittest import mock
 
+from kfp.dsl import HTML, Dataset, Metrics, Output
 import nbformat
 import pytest
 
+from kale.common import jputils
 from kale.compiler import Compiler, to_kale_env_var_name
 from kale.processors import NotebookProcessor
 from kale.step import PipelineParam
@@ -187,3 +192,51 @@ def test_annotation_values_with_non_ascii_survive_in_dsl(tmp_path, monkeypatch):
         "example.com/owner": "ML team \U0001f600 caf\u00e9",
         "example.com/note": 'it\'s "fine"',
     }
+
+
+_PARAMS_NB = os.path.join(
+    os.path.dirname(__file__), "../assets/notebooks/pipeline_parameters_and_metrics.ipynb"
+)
+
+
+class _StopStep(Exception):
+    """Stops the generated step once it hands its code to the kernel."""
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["it's", 'say "hi"', "a\\b", "line1\nline2", "'''x'''", "{braces}", ""],
+)
+def test_str_pipeline_parameter_reaches_kernel_unchanged(value):
+    """A str parameter is passed to the step kernel as an exact Python literal."""
+    processor = NotebookProcessor(_PARAMS_NB, {"abs_working_dir": "/kale"})
+    pipeline = processor.run()
+    compiler = Compiler(pipeline, processor.get_imports_and_functions())
+    code = compiler.generate_lightweight_component(pipeline.get_step("create_matrix"))
+
+    # run the generated step function without KFP: drop the component
+    # decorator and stop at run_code to see the blocks sent to the kernel
+    namespace = {
+        "kfp_dsl": SimpleNamespace(component=lambda **_: lambda fn: fn),
+        "Output": Output,
+        "HTML": HTML,
+        "Metrics": Metrics,
+        "Dataset": Dataset,
+    }
+    exec(code, namespace)
+    artifact = SimpleNamespace(path="", metadata={})
+    with (
+        mock.patch.object(jputils, "run_code", side_effect=_StopStep) as run_code,
+        pytest.raises(_StopStep),
+    ):
+        namespace["create_matrix_step"](
+            create_matrix_html_report=artifact,
+            kale_metrics_artifact=artifact,
+            rnd_matrix_output_artifact=artifact,
+            strtest=value,
+        )
+    parameters_block = run_code.call_args.args[0][0]
+
+    kernel_globals = {}
+    exec(textwrap.dedent(parameters_block), kernel_globals)
+    assert kernel_globals["strtest"] == value
