@@ -481,3 +481,18 @@ def result():
     assert sorted(pipeline.get_step("step_m").outs) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").ins) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").outs) == []
+
+
+def test_dependencies_detection_with_magics(notebook_processor, dummy_nb_config):
+    """A step with IPython magics resolves like one without them."""
+    pipeline = Pipeline(dummy_nb_config)
+    _source = ["%matplotlib inline\nx = 5\ndef foo():\n    return x"]
+    pipeline.add_step(Step(name="step1", source=_source))
+    _source = ["%%capture out\nprint(foo())"]
+    pipeline.add_step(Step(name="step2", source=_source))
+    pipeline.add_edge("step1", "step2")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection()
+    assert sorted(pipeline.get_step("step1").outs) == ["foo", "x"]
+    assert sorted(pipeline.get_step("step2").ins) == ["foo", "x"]
