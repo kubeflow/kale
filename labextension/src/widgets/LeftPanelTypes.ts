@@ -16,6 +16,14 @@ export type DeployType = 'compile' | 'run' | 'upload';
 
 export const PIPELINE_NAME_MAX_LENGTH = 124;
 
+// KFP stores an experiment's name in a varchar(128) column and only requires
+// it to be non-empty, so uppercase letters, spaces etc. are all valid.
+export const EXPERIMENT_NAME_MAX_LENGTH = 128;
+
+/** Whether `name` can be used for a new KFP experiment. */
+export const isValidExperimentName = (name: string): boolean =>
+  name.trim() !== '' && name.length <= EXPERIMENT_NAME_MAX_LENGTH;
+
 export interface IExperiment {
   id: string;
   name: string;
@@ -64,15 +72,36 @@ export interface IKaleNotebookMetadata {
   output_path?: string;
 }
 
-export const DefaultState = {
-  metadata: {
+// Every consumer must get its own copy: sharing one mutable object between
+// the React state of different notebooks leaks values across them (#643).
+export function createDefaultMetadata(): IKaleNotebookMetadata {
+  return {
     experiment: { id: '', name: '' },
     experiment_name: '',
     pipeline_name: '',
     pipeline_description: '',
     base_image: '',
     enable_caching: true,
-    volumes: [] as IVolumeConfig[],
-    steps_defaults: [] as string[],
-  } as IKaleNotebookMetadata,
-};
+    volumes: [],
+    steps_defaults: [],
+  };
+}
+
+function freezeMetadata(
+  metadata: IKaleNotebookMetadata,
+): Readonly<IKaleNotebookMetadata> {
+  Object.freeze(metadata.experiment);
+  if (metadata.volumes) {
+    Object.freeze(metadata.volumes);
+  }
+  if (metadata.steps_defaults) {
+    Object.freeze(metadata.steps_defaults);
+  }
+  return Object.freeze(metadata);
+}
+
+// Frozen so an accidental in-place write throws instead of silently
+// leaking into every open notebook.
+export const DefaultState = Object.freeze({
+  metadata: freezeMetadata(createDefaultMetadata()),
+});
