@@ -19,6 +19,7 @@ the KFP SDK for compilation and submission.
 """
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -702,6 +703,12 @@ class Compiler:
         template_env.filters["quote_if_not_none"] = lambda x: f'"{x}"' if x is not None else None
         # Derive KALE_VOLUME_<NAME> env var name from a PVC name.
         template_env.filters["to_kale_env_var_name"] = to_kale_env_var_name
+        # Escape values rendered into Python string literals or docstrings.
+        template_env.filters["repr"] = repr
+        template_env.filters["json_dumps"] = json.dumps
+        template_env.filters["escape_docstring"] = lambda s: s.replace("\\", "\\\\").replace(
+            '"""', '\\"\\"\\"'
+        )
         self.templating_env = template_env
         return template_env
 
