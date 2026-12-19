@@ -420,7 +420,8 @@ class Compiler:
         tasks = []
         components = []
         for step in inner:
-            after, inputs = [], []
+            after = [f"{name}_task" for name in node.pipeline.predecessors(step.name)]
+            inputs = []
             for var in sorted(step.ins):
                 if var in node.ins:
                     ref = f"{var}_input_artifact"
@@ -619,7 +620,9 @@ class Compiler:
         steps = list(self.pipeline.steps)
         tasks = []
         for position, step in enumerate(steps):
-            inputs, after = [], []
+            # Explicit order can matter even when a step provides no artifacts.
+            after = [f"{name}_task" for name in self.pipeline.predecessors(step.name)]
+            inputs = []
             for var in sorted(getattr(step, "ins", []) or []):
                 producer = self._producer_of(step, var)
                 inputs.append(
@@ -630,7 +633,7 @@ class Compiler:
                 )
                 after.append(f"{producer}_task")
             if not after and position > 0:
-                # nothing flows in, so the step runs after the one above it
+                # Preserve the sequential fallback when no dependencies were declared.
                 after = [f"{steps[position - 1].name}_task"]
             tasks.append(
                 {
