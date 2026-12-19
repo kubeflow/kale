@@ -29,9 +29,9 @@
 
     {%- for volume in volumes | default([]) %}
     {%- if volume.type == 'pvc' %}
-    kubernetes.mount_pvc({{ task_var }}, pvc_name="{{ volume.name }}", mount_path="{{ volume.mount_point }}")
+    kubernetes.mount_pvc({{ task_var }}, pvc_name={{ volume.name | json_dumps }}, mount_path={{ volume.mount_point | json_dumps }})
     {%- if volume.expose_as_env_var %}
-    {{ task_var }}.set_env_variable(name="{{ volume.name | to_kale_env_var_name }}", value="{{ volume.mount_point }}")
+    {{ task_var }}.set_env_variable(name="{{ volume.name | to_kale_env_var_name }}", value={{ volume.mount_point | json_dumps }})
     {%- endif %}
     {%- endif %}
     {%- endfor %}
@@ -50,13 +50,13 @@
 
     {%- if step.config.labels %}
     {%- for label_key, label_value in step.config.labels.items() %}
-    add_pod_label(task={{ task_var }}, label_key="{{ label_key }}", label_value="{{ label_value }}")
+    add_pod_label(task={{ task_var }}, label_key={{ label_key | json_dumps }}, label_value={{ label_value | json_dumps }})
     {%- endfor %}
     {%- endif %}
 
     {%- if step.config.annotations %}
     {%- for ann_key, ann_value in step.config.annotations.items() %}
-    add_pod_annotation(task={{ task_var }}, annotation_key="{{ ann_key }}", annotation_value="{{ ann_value }}")
+    add_pod_annotation(task={{ task_var }}, annotation_key={{ ann_key | json_dumps }}, annotation_value={{ ann_value | json_dumps }})
     {%- endfor %}
     {%- endif %}
 

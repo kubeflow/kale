@@ -12,11 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import ast
 from types import SimpleNamespace
 
 import pytest
 
-from kale.compiler import Compiler, to_kale_env_var_name
+from kale.compiler import Compiler, _step_display_name, to_kale_env_var_name
 from kale.step import PipelineParam
 
 
@@ -112,3 +113,92 @@ def test_check_unique_param_names_raises_on_collision(names, expected):
     """Parameters deriving the same name raise ValueError at compile time."""
     with pytest.raises(ValueError, match=expected):
         _compiler_with_params(names)._check_unique_param_names()
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Train model on user's data",
+        'Pipeline with "double" quotes',
+        "Line 1\nLine 2\nBackslash: C:\\data",
+        "Colon: value, 'single', \"double\", and\nnewline",
+    ],
+)
+def test_render_pipeline_escapes_description_and_docstring(description):
+    """Pipeline descriptions and docstrings with quotes/newlines produce valid Python."""
+    compiler = Compiler.__new__(Compiler)
+    compiler.templating_env = None
+    compiler.pipeline = SimpleNamespace(
+        config=SimpleNamespace(
+            enable_caching=None,
+            security_context=SimpleNamespace(enabled=False),
+            volumes=[],
+        )
+    )
+    rendered = compiler._render_pipeline(
+        fn="auto_generated_pipeline",
+        pipeline_name="test-pipeline",
+        pipeline_description=description,
+        docstring=description,
+        signature="",
+        tasks=[],
+        components=[],
+    )
+    ast.parse(rendered)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        '{"key": "value"}',
+        'it\'s a "quoted" value',
+        "line1\nline2\\path",
+    ],
+)
+def test_render_pipeline_escapes_step_annotations_labels_and_mount_path(value):
+    """Pod annotations, labels, and PVC mount paths with special chars produce valid Python."""
+    compiler = Compiler.__new__(Compiler)
+    compiler.templating_env = None
+    volume = SimpleNamespace(
+        type="pvc",
+        name="raw-data",
+        mount_point=f"/mnt/{value}",
+        expose_as_env_var=True,
+    )
+    compiler.pipeline = SimpleNamespace(
+        config=SimpleNamespace(
+            enable_caching=None,
+            security_context=SimpleNamespace(enabled=False),
+            volumes=[volume],
+        )
+    )
+    step = SimpleNamespace(
+        name="load",
+        source=["x = 1"],
+        config=SimpleNamespace(
+            enable_caching=None,
+            limits={},
+            labels={"app.kubernetes.io/part-of": value},
+            annotations={"example.com/meta": value},
+            secrets={},
+        ),
+    )
+    task = {
+        "task_var": "load_task",
+        "fn": "load_step",
+        "inputs": [],
+        "after": [],
+        "display": _step_display_name("load"),
+        "node": step,
+        "is_component": True,
+    }
+    rendered = compiler._render_pipeline(
+        fn="auto_generated_pipeline",
+        pipeline_name="test-pipeline",
+        pipeline_description="desc",
+        docstring="Auto-generated pipeline function.",
+        signature="",
+        tasks=[task],
+        components=[],
+    )
+    ast.parse(rendered)
