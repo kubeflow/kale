@@ -6,7 +6,8 @@ node_modules/
 *.egg-info/
 .ipynb_checkpoints
 *.tsbuildinfo
-.vscode/
+.vscode/*
+!.vscode/launch.json
 jupyterlab_kubeflow_kale/labextension
 .kale/
 # Integration tests
@@ -130,5 +131,7 @@ dmypy.json
 .yarn/
 
 .venv/
-CLAUDE.md
-/.claude
+
+# Agent configuration: shared files are tracked, personal ones are not
+.claude/settings.local.json
+/reviews/
