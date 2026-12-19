@@ -26,7 +26,7 @@ from typing import Any
 import nbformat as nb
 import networkx as nx
 
-from kale.common import astutils, flakeutils, graphutils, kfutils, utils
+from kale.common import astutils, flakeutils, graphutils, kfutils, podutils, utils
 from kale.config import Field, validators
 from kale.pipeline import Pipeline, PipelineConfig
 from kale.processors.constants import (
@@ -224,7 +224,14 @@ class NotebookProcessor:
         # Initialize config and pipeline (previously in BaseProcessor)
         self.config = config
         if not config and not skip_validation:
-            self.config = NotebookConfig(**{**kwargs, **nb_metadata})
+            # kwargs are fallbacks that sit below the notebook's metadata. The
+            # labextension saves unset fields as empty strings, so an empty or
+            # missing value must not shadow a fallback: otherwise a notebook
+            # saved with `"experiment_name": ""` ends up with no name at all.
+            fallbacks = {
+                key: value for key, value in kwargs.items() if nb_metadata.get(key) in ("", None)
+            }
+            self.config = NotebookConfig(**{**kwargs, **nb_metadata, **fallbacks})
         self.pipeline = Pipeline(self.config) if self.config else None
 
     def _read_notebook(self):
@@ -248,10 +255,14 @@ class NotebookProcessor:
     def _configure_poddefaults(self):
         """Detect and configure PodDefaults labels."""
         _pod_defaults_labels = {}
-        try:
-            _pod_defaults_labels = kfutils.find_poddefault_labels()
-        except Exception as e:
-            log.warning("Could not retrieve PodDefaults. Reason: %s", e)
+        if podutils.is_running_in_pod():
+            try:
+                _pod_defaults_labels = kfutils.find_poddefault_labels()
+            except Exception as e:
+                log.warning("Could not retrieve PodDefaults. Reason: %s", e)
+        else:
+            log.debug("Skipping PodDefaults detection outside Kubernetes.")
+
         self.pipeline.config.steps_defaults[LABELS] = {
             **self.pipeline.config.steps_defaults.get(LABELS, {}),
             **_pod_defaults_labels,
