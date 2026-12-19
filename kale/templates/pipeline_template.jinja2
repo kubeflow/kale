@@ -23,11 +23,11 @@ if _here not in sys.path:
 {{ components | join('\n\n') }}
 
 @kfp_dsl.pipeline(
-    name='{{ pipeline_name }}',
-    description='{{ pipeline_description }}'
+    name={{ pipeline_name | repr }},
+    description={{ pipeline_description | repr }}
 )
 def {{ fn }}({{ signature }}){% if returns|length == 1 %} -> {{ returns[0].type }}{% elif returns|length > 1 %} -> NamedTuple('Outputs', [{% for o in returns %}('{{ o.var }}', {{ o.type }}){% if not loop.last %}, {% endif %}{% endfor %}]){% endif %}:
-    """{{ docstring }}"""
+    """{{ docstring | escape_docstring }}"""
 {% for t in tasks %}
     {{ t.task_var }} = {{ t.fn }}(
     {%- for inp in t.inputs %}
