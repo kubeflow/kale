@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import ast
 from types import SimpleNamespace
 
 import pytest
@@ -112,3 +113,76 @@ def test_check_unique_param_names_raises_on_collision(names, expected):
     """Parameters deriving the same name raise ValueError at compile time."""
     with pytest.raises(ValueError, match=expected):
         _compiler_with_params(names)._check_unique_param_names()
+
+
+def _render_step_config(labels=None, annotations=None):
+    """Render the shared per-step config macro for a step with the given pod metadata."""
+    compiler = Compiler.__new__(Compiler)
+    compiler.templating_env = None
+    env = compiler._get_templating_env()
+    template = env.get_template("_step_config.jinja2")
+    step = SimpleNamespace(
+        config=SimpleNamespace(
+            enable_caching=None,
+            limits={},
+            labels=labels or {},
+            annotations=annotations or {},
+            secrets={},
+        )
+    )
+    return template.module.render(step=step, task_var="task", enable_caching=None, volumes=())
+
+
+def _call_kwargs(rendered, function_name):
+    """Parse the rendered call to function_name and return its keyword arguments."""
+    lines = [line.strip() for line in rendered.splitlines() if function_name in line]
+    assert len(lines) == 1, f"expected one {function_name} line, found {len(lines)}"
+    try:
+        tree = ast.parse(lines[0])
+    except SyntaxError as exc:
+        raise AssertionError(f"rendered {function_name} call is not valid Python: {exc}") from exc
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    assert len(calls) == 1, f"expected one {function_name} call, found {len(calls)}"
+    kwargs = {}
+    for keyword in calls[0].keywords:
+        try:
+            kwargs[keyword.arg] = ast.literal_eval(keyword.value)
+        except ValueError:
+            kwargs[keyword.arg] = None
+    return kwargs
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        'o"brien',
+        "it's",
+        'the "A" team',
+        "line1\nline2",
+        "back\\slash",
+        "trailing-backslash\\",
+    ],
+)
+def test_label_value_with_quotes_renders_valid_python(value):
+    """A label value survives rendering as the same string in valid Python."""
+    rendered = _render_step_config(labels={"team": value})
+    kwargs = _call_kwargs(rendered, "add_pod_label")
+    assert kwargs["label_key"] == "team"
+    assert kwargs["label_value"] == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        'o"brien',
+        'the "A" team',
+        "line1\nline2",
+        "back\\slash",
+    ],
+)
+def test_annotation_value_with_quotes_renders_valid_python(value):
+    """An annotation value survives rendering as the same string in valid Python."""
+    rendered = _render_step_config(annotations={"note": value})
+    kwargs = _call_kwargs(rendered, "add_pod_annotation")
+    assert kwargs["annotation_key"] == "note"
+    assert kwargs["annotation_value"] == value

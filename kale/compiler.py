@@ -19,6 +19,7 @@ the KFP SDK for compilation and submission.
 """
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -46,6 +47,17 @@ PVC_ACCESS_MODE_RWOP = "ReadWriteOncePod"
 # Generated DSL modules are named after their notebook, behind this prefix, so
 # that a notebook called `json.ipynb` cannot shadow a module the DSL imports.
 MODULE_PREFIX = "kale_notebook_"
+
+
+def to_py_string_literal(value: str) -> str:
+    """Render ``value`` as a Python string literal for the generated DSL.
+
+    Values taken from notebook tags (pod labels and annotations) are pasted into
+    the generated source, so they have to be escaped for that position rather
+    than wrapped in bare quotes: a value containing a quote, a backslash or a
+    newline would otherwise produce a file that is not valid Python.
+    """
+    return json.dumps(str(value))
 
 
 def to_kale_env_var_name(pvc_name: str) -> str:
@@ -702,6 +714,8 @@ class Compiler:
         template_env.filters["quote_if_not_none"] = lambda x: f'"{x}"' if x is not None else None
         # Derive KALE_VOLUME_<NAME> env var name from a PVC name.
         template_env.filters["to_kale_env_var_name"] = to_kale_env_var_name
+        # Render notebook values as escaped Python string literals.
+        template_env.filters["to_py_string_literal"] = to_py_string_literal
         self.templating_env = template_env
         return template_env
 
