@@ -79,7 +79,7 @@ back to a generic `dill` backend if none does.
 | ------------------------ | ------------- | -------------- | --------------------------------------------- |
 | `FunctionBackend`        | (builtin)     | `.pyfn`        | Python `function` objects                     |
 | `SKLearnBackend`         | scikit-learn  | `.joblib`      | `sklearn.*` classes                           |
-| `NumpyBackend`           | numpy         | `.npy`         | `numpy.*`                                     |
+| `NumpyBackend`           | numpy         | `.npy`         | `numpy.ndarray` (and subclasses)              |
 | `PandasBackend`          | pandas        | `.pdpkl`       | `pandas.*(DataFrame|Series)`                  |
 | `XGBoostModelBackend`    | xgboost       | `.json`        | `xgboost.core.Booster`                        |
 | `XGBoostDMatrixBackend`  | xgboost       | `.dmatrix`     | `xgboost.core.DMatrix`                        |

@@ -74,7 +74,7 @@ class NumpyBackend(MarshalBackend):
     name = "Numpy backend"
     display_name = "numpy"
     file_type = "npy"
-    obj_type_regex = r"numpy\..*"
+    obj_type_regex = r"numpy\.ndarray"
 
     def save(self, obj, path):
         """Save a Numpy object."""
@@ -86,7 +86,9 @@ class NumpyBackend(MarshalBackend):
         """Restore a Numpy object."""
         import numpy as np
 
-        return np.load(file_path)
+        # Object arrays (e.g. a text column) are pickled by `np.save`. The other
+        # backends unpickle step artifacts too, so this adds no new trust.
+        return np.load(file_path, allow_pickle=True)
 
 
 @register_backend

@@ -11,12 +11,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Tests for missing-library fallback in marshalling backends."""
+"""Tests for the marshalling backends."""
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from kale import marshal
 from kale.marshal import backend
 
 
@@ -74,3 +76,36 @@ def test_disabled_fallback_preserves_import_error(marshal_dir):
 
     assert list(marshal_dir.iterdir()) == []
     assert not Path("value").exists()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        np.array([1.5, 2.5]),
+        np.array(["cat", "dog"], dtype=object),
+        np.array([["cat", 1], ["dog", 2.5]], dtype=object),
+    ],
+    ids=["numeric", "object-strings", "object-mixed"],
+)
+def test_numpy_array_round_trip(marshal_dir, value):
+    saved_path = marshal.save(value, "value")
+    loaded = marshal.load("value")
+
+    assert Path(saved_path).suffix == ".npy"
+    assert loaded.dtype == value.dtype
+    assert loaded.tolist() == value.tolist()
+
+
+@pytest.mark.parametrize("value", [np.float64(0.5), np.int64(3), np.str_("cat")], ids=repr)
+def test_numpy_scalar_keeps_its_type(marshal_dir, value):
+    marshal.save(value, "value")
+    loaded = marshal.load("value")
+
+    assert type(loaded) is type(value)
+    assert loaded == value
+
+
+def test_numpy_random_generator_round_trip(marshal_dir):
+    marshal.save(np.random.default_rng(0), "rng")
+
+    assert marshal.load("rng").random() == np.random.default_rng(0).random()
