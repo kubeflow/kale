@@ -66,6 +66,7 @@ dev = [
   "coverage",
   "pytest-asyncio",
   "pytest-jupyter[server]>=0.6.0",
+  "numpy",
 ]
 docs = [
   "sphinx>=9.0",
