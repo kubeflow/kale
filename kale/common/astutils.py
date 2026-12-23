@@ -166,7 +166,7 @@ def parse_functions(code):
     Returns (dict): A dictionary [fn_name] -> function_source
     """
     fns = {}
-    tree = ast.parse(code)
+    tree = ast.parse(utils.comment_magic_commands(code))
     for block in tree.body:
         for node in walk(
             block,
@@ -204,7 +204,7 @@ def get_function_calls(code):
     Returns (list(str)): List of function names
     """
     fns = set()
-    tree = ast.parse(code)
+    tree = ast.parse(utils.comment_magic_commands(code))
     for block in tree.body:
         for node in walk(block):
             # a function call. We check the attribute func to be ast.Name
