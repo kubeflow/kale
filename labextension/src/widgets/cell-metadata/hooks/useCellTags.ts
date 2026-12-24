@@ -18,6 +18,7 @@ import TagsUtils, { ISecretRef } from '../../../lib/TagsUtils';
 import { CellMetadataContext } from '../../../lib/CellMetadataContext';
 import { RESERVED_CELL_NAMES, NOTEBOOK_REF_CELL_HINT } from '../constants';
 import CellUtils from '../../../lib/CellUtils';
+import { CELL_TAG_PREFIXES } from '../../../lib/sharedConstants';
 
 interface IUseCellTagsParams {
   notebook: NotebookPanel;
@@ -102,7 +103,7 @@ export function useUpdateCellTags({
         updateStepName(value);
       } else if (value === 'notebook') {
         // an empty reference; the name is derived once the path is entered
-        updateStepName('notebook:');
+        updateStepName(CELL_TAG_PREFIXES.notebook);
         // a reference cell holds no code of its own, so say so in the cell
         // itself. Only when it is empty: existing code is the user's, and the
         // compiler reports it rather than this quietly overwriting it.
@@ -124,7 +125,7 @@ export function useUpdateCellTags({
   const updateNotebookPath = useCallback(
     (value: string) => {
       TagsUtils.setKaleCellTags(notebook, activeCellIndex, {
-        stepName: 'notebook:' + notebookRefNameFromPath(value),
+        stepName: CELL_TAG_PREFIXES.notebook + notebookRefNameFromPath(value),
         prevStepNames: [],
         limits: {},
         baseImage: undefined,

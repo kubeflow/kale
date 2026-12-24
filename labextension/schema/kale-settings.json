@@ -32,7 +32,7 @@
     "defaultBaseImage": {
       "type": "string",
       "title": "Default base image",
-      "description": "Default container image for pipeline steps. Leave empty to use the environment variable KALE_DEFAULT_BASE_IMAGE or the python:3.12.",
+      "description": "Default container image for pipeline steps. Leave empty to use the environment variable KALE_DEFAULT_BASE_IMAGE or, if it is not set, Kale's built-in default image.",
       "default": ""
     },
     "securityContext": {

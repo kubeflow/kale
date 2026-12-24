@@ -13,6 +13,9 @@
 // limitations under the License.
 
 import * as JSON5 from 'json5';
+import { CELL_TAG_PREFIXES } from './sharedConstants';
+
+const IMAGE_TAG = CELL_TAG_PREFIXES.image;
 
 export type RuntimeImages = Record<string, string>;
 
@@ -28,11 +31,11 @@ export function repairRuntimeImageTag(
   tags: string[],
   runtimeImages: RuntimeImages,
 ): string[] | null {
-  const index = tags.findIndex(tag => tag.startsWith('image:'));
+  const index = tags.findIndex(tag => tag.startsWith(IMAGE_TAG));
   if (index === -1) {
     return null;
   }
-  const image = tags[index].slice('image:'.length);
+  const image = tags[index].slice(IMAGE_TAG.length);
   if (
     Object.values(runtimeImages).includes(image) ||
     !Object.prototype.hasOwnProperty.call(runtimeImages, image) ||

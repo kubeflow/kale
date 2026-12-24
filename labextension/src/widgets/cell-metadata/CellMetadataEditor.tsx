@@ -28,6 +28,7 @@ import { SelectMulti } from '../../components/SelectMulti';
 import { StepConfigDialog } from './dialogs/StepConfigDialog';
 import { useUpdateCellTags } from './hooks/useCellTags';
 import { useEditorPosition } from './hooks/useEditorPosition';
+import { CELL_TAG_PREFIXES } from '../../lib/sharedConstants';
 import {
   CELL_TYPES,
   NOTEBOOK_PATH_ERROR_MSG,
@@ -121,7 +122,7 @@ export const CellMetadataEditor: React.FC<IProps> = props => {
     [notebook, activeCellIndex, stepName],
   );
 
-  const isNotebookRef = stepName.startsWith('notebook:');
+  const isNotebookRef = stepName.startsWith(CELL_TAG_PREFIXES.notebook);
   const cellType = isNotebookRef
     ? 'notebook'
     : RESERVED_CELL_NAMES.includes(stepName)

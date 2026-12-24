@@ -24,6 +24,10 @@ import { InlineMetadata } from '../InlineMetadata';
 import { ICellEditorData } from '../CellMetadataEditor';
 import { createPortal } from 'react-dom';
 import {
+  CELL_TAG_PREFIXES,
+  DEFAULT_BASE_IMAGE,
+} from '../../../lib/sharedConstants';
+import {
   repairRuntimeImageTag,
   RuntimeImages,
 } from '../../../lib/runtimeImages';
@@ -123,8 +127,8 @@ export function useInlineMetadata(
       if (repairedTags) {
         imageTagRepairs.push({ cell: cellModel, tags: repairedTags });
         tags.baseImage = repairedTags
-          .find(tag => tag.startsWith('image:'))
-          ?.slice('image:'.length);
+          .find(tag => tag.startsWith(CELL_TAG_PREFIXES.image))
+          ?.slice(CELL_TAG_PREFIXES.image.length);
       }
 
       let previousStepName: string | undefined = '';
@@ -179,7 +183,7 @@ export function useInlineMetadata(
             previousStepName={previousStepName}
             cellIndex={index}
             resolvedDefaultBaseImage={
-              resolvedDefaultBaseImageRef.current ?? 'python:3.12'
+              resolvedDefaultBaseImageRef.current ?? DEFAULT_BASE_IMAGE
             }
           />,
           metadataParent,

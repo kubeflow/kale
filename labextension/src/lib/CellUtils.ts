@@ -22,6 +22,7 @@ import {
 import { Notebook, NotebookActions, NotebookPanel } from '@jupyterlab/notebook';
 // Project Components
 import NotebookUtilities from './NotebookUtils';
+import { CELL_TAG_PREFIXES } from './sharedConstants';
 
 /** Contains some utility functions for handling notebook cells */
 export default class CellUtilities {
@@ -525,8 +526,8 @@ export default class CellUtilities {
     const names: string[] = (
       this.getCellMetaData(notebook.content, index, 'tags') || []
     )
-      .filter((t: string) => !t.startsWith('prev:'))
-      .map((t: string) => t.replace('step:', ''));
+      .filter((t: string) => !t.startsWith(CELL_TAG_PREFIXES.prev))
+      .map((t: string) => t.replace(CELL_TAG_PREFIXES.step, ''));
     return names.length > 0 ? names[0] : '';
   }
 
