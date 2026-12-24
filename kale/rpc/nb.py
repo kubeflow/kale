@@ -87,7 +87,7 @@ def compile_notebook(request, source_notebook_path, notebook_metadata_overrides=
 
         package_path = kfputils.compile_pipeline(script_path, pipeline.config.pipeline_name)
 
-        with open(script_path) as f:
+        with open(script_path, encoding="utf-8") as f:
             script_content = f.read()
 
         return {
