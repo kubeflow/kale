@@ -78,7 +78,9 @@ export const RESERVED_CELL_NAMES_CHIP_COLOR: { [id: string]: string } = {
 export const STEP_NAME_PATTERN = '^([_a-z]([_a-z0-9]*)?)?$';
 
 export const STEP_NAME_ERROR_MSG =
-  "Step name must consist of lower case alphanumeric characters or '_', and can not start with a digit.";
+  "Step name must consist of lower case alphanumeric characters or '_', and can not start with a digit. " +
+  'Unlike pipeline names, hyphens are not allowed here because step names become Python ' +
+  'identifiers in the generated pipeline code.';
 
 export const NOTEBOOK_PATH_ERROR_MSG =
   'Path to a .ipynb file, relative to this notebook.';
