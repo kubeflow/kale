@@ -187,3 +187,25 @@ def test_annotation_values_with_non_ascii_survive_in_dsl(tmp_path, monkeypatch):
         "example.com/owner": "ML team \U0001f600 caf\u00e9",
         "example.com/note": 'it\'s "fine"',
     }
+
+
+def _open_as_on_windows(file, mode="r", **kwargs):
+    """open() where the default text encoding is cp1252, as on most Windows machines."""
+    if "b" not in mode:
+        kwargs.setdefault("encoding", "cp1252")
+    return open(file, mode, **kwargs)
+
+
+def test_generated_code_is_saved_as_utf8(tmp_path, monkeypatch):
+    """Python reads source files as UTF-8, whatever the system encoding is."""
+    monkeypatch.setattr("kale.compiler.open", _open_as_on_windows, raising=False)
+    compiler = Compiler.__new__(Compiler)
+    compiler.pipeline = SimpleNamespace(config=SimpleNamespace(pipeline_name="p"))
+    compiler.dsl_source = "x = 'mod\u00e8le \U0001f600'\n"
+    compiler.modules = {"sub": "y = 'mod\u00e8le \U0001f600'\n"}
+
+    script_path = compiler._save_compiled_code(str(tmp_path))
+
+    with open(script_path, encoding="utf-8") as f:
+        assert f.read() == compiler.dsl_source
+    assert (tmp_path / "sub.py").read_text(encoding="utf-8") == compiler.modules["sub"]

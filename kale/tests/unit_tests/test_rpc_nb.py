@@ -338,3 +338,29 @@ def test_get_pipeline_metrics(tmpdir, _rpc_request):
     nbformat.write(notebook, notebook_path, nbformat.NO_CONVERT)
     target = {"metric-1": "metric_1", "metric-2": "metric_2"}
     assert nb.get_pipeline_metrics(_rpc_request, notebook_path) == target
+
+
+def test_compile_notebook_with_non_ascii_metadata(tmp_path, monkeypatch, _rpc_request):
+    """The panel gets the generated script back intact, whatever the system encoding is."""
+
+    def open_as_on_windows(file, mode="r", **kwargs):
+        if "b" not in mode:
+            kwargs.setdefault("encoding", "cp1252")
+        return open(file, mode, **kwargs)
+
+    monkeypatch.setattr("kale.compiler.open", open_as_on_windows, raising=False)
+    monkeypatch.setattr("kale.rpc.nb.open", open_as_on_windows, raising=False)
+    monkeypatch.chdir(tmp_path)
+    notebook = nbformat.v4.new_notebook()
+    notebook.metadata["kubeflow_notebook"] = {
+        "pipeline_name": "test",
+        "experiment_name": "test",
+        "pipeline_description": "mod\u00e8le",
+        "volumes": [],
+    }
+    notebook.cells = [nbformat.v4.new_code_cell(source="x = 1", metadata={"tags": ["step:train"]})]
+    nbformat.write(notebook, "test.ipynb")
+
+    result = nb.compile_notebook(_rpc_request, "test.ipynb")
+
+    assert "description='mod\u00e8le'" in result["script_content"]

@@ -736,11 +736,11 @@ class Compiler:
         # a referenced notebook is an importable module of its own, written
         # next to the pipeline that imports it
         for module_name, source in self.modules.items():
-            with open(os.path.join(path, f"{module_name}.py"), "w") as f:
+            with open(os.path.join(path, f"{module_name}.py"), "w", encoding="utf-8") as f:
                 f.write(source)
         filename = f"{self.pipeline.config.pipeline_name}.kale.py"
         output_path = os.path.abspath(os.path.join(path, filename))
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(self.dsl_source)
         log.info("Successfully saved generated code: %s", output_path)
         self.dsl_script_path = output_path
