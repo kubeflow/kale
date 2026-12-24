@@ -118,7 +118,10 @@ model = RandomForestClassifier()
 model.fit(df.drop("y", axis=1), df["y"])
 ```
 
-You can add as many `prev:` tags as you want — one per dependency.
+You can add as many `prev:` tags as you want — one per dependency. Kale combines
+the dependencies declared on every cell of the same step, including dependencies
+that control execution order without passing data. A prerequisite must already
+be defined when Kale reads the tag and must not introduce a cycle.
 
 ### `notebook:<name>`
 

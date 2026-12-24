@@ -446,17 +446,23 @@ class NotebookProcessor:
                         generate_html_report=tags.get(GENERATE_HTML_REPORT),
                     )
                     self.pipeline.add_step(step)
-                    for _prev_step in tags[PREV_STEPS]:
-                        if _prev_step not in self.pipeline.nodes:
-                            raise ValueError(
-                                f"Step {_prev_step} does not exist. It was "
-                                f"defined as previous step of {tags[STEP_NAMES]}"
-                            )
-                        self.pipeline.add_edge(_prev_step, step_name)
                 else:
                     for pending in pending_sources:
                         self.pipeline.get_step(step_name).merge_code(pending)
                     self.pipeline.get_step(step_name).merge_code(c.source)
+
+                # Later cells of a step can add prerequisites as well as code.
+                for previous in tags[PREV_STEPS]:
+                    if previous not in self.pipeline:
+                        raise ValueError(
+                            f"Step {previous} does not exist. It was "
+                            f"defined as previous step of {tags[STEP_NAMES]}"
+                        )
+                    if nx.has_path(self.pipeline, step_name, previous):
+                        raise ValueError(
+                            f"`prev:{previous}` on step '{step_name}' would create a cycle."
+                        )
+                    self.pipeline.add_edge(previous, step_name)
 
                 pending_sources = []
                 awaiting_step = False
