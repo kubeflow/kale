@@ -140,6 +140,40 @@ def test_variables_cross_between_steps_and_notebooks(tmp_path, monkeypatch):
     assert pipeline.get_step("report").ins == ["model"]
 
 
+def test_builtin_name_crosses_between_steps_and_notebooks(tmp_path, monkeypatch):
+    """A variable named like a builtin reaches the inner step that uses it."""
+    _write_nb(
+        tmp_path / "limits.ipynb",
+        "limits",
+        [
+            (["step:first"], "print(input)"),
+            (["step:second", "prev:first"], "max = 2"),
+            (["step:third", "prev:second"], "print(max)"),
+        ],
+    )
+    root = tmp_path / "root.ipynb"
+    _write_nb(
+        root,
+        "root",
+        [
+            (["step:prepare"], "input = [1, 2, 3]"),
+            _ref("limits", "./limits.ipynb"),
+            (["step:report"], "print(max, input)"),
+        ],
+    )
+
+    monkeypatch.chdir(tmp_path)
+    _, pipeline = _process(root)
+
+    limits = pipeline.get_step("limits")
+    assert pipeline.get_step("prepare").outs == ["input"]
+    assert limits.ins == ["input"]
+    assert limits.pipeline.get_step("first").ins == ["input"]
+    assert limits.outs == ["max"]
+    assert limits.produced_by == {"max": "second"}
+    assert sorted(pipeline.get_step("report").ins) == ["input", "max"]
+
+
 def test_root_steps_run_in_reading_order(tmp_path, monkeypatch):
     """A root step runs after everything above it and before everything below,
     even when no data flows between them."""

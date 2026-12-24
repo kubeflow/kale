@@ -16,6 +16,7 @@ import pytest
 
 from kale import Pipeline, Step
 import kale.common.flakeutils
+from kale.step import PipelineParam
 
 
 @pytest.mark.parametrize(
@@ -481,3 +482,52 @@ def result():
     assert sorted(pipeline.get_step("step_m").outs) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").ins) == ["bar", "foo", "result", "x", "y"]
     assert sorted(pipeline.get_step("step_f").outs) == []
+
+
+def test_deps_detection_builtin_name_as_variable(notebook_processor, dummy_nb_config):
+    """Test a variable named like a builtin is passed on like any other one."""
+    pipeline = Pipeline(dummy_nb_config)
+    pipeline.pipeline_parameters = {"id": PipelineParam("int", 7)}
+
+    _source = [
+        """
+max = 5
+input = [1, 2]
+def over(x):
+    return x > max
+"""
+    ]
+    pipeline.add_step(Step(name="step1", source=_source))
+    pipeline.add_step(Step(name="step2", source=["input.append(3)\nprint(over(3))"]))
+    pipeline.add_step(Step(name="step3", source=["max = max + 1\nprint(max, input, id)"]))
+
+    pipeline.add_edge("step1", "step2")
+    pipeline.add_edge("step2", "step3")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection()
+    assert sorted(pipeline.get_step("step1").ins) == []
+    assert sorted(pipeline.get_step("step1").outs) == ["input", "max", "over"]
+    assert sorted(pipeline.get_step("step2").ins) == ["input", "max", "over"]
+    assert sorted(pipeline.get_step("step2").outs) == ["input"]
+    assert sorted(pipeline.get_step("step3").ins) == ["input", "max"]
+    assert sorted(pipeline.get_step("step3").parameters) == ["id"]
+
+
+def test_deps_detection_builtin_used_as_builtin(notebook_processor, dummy_nb_config):
+    """Test a step that only calls a builtin neither provides nor needs it."""
+    pipeline = Pipeline(dummy_nb_config)
+
+    pipeline.add_step(Step(name="step1", source=["x = max(1, 2)\nz = [id for id in [x]]"]))
+    pipeline.add_step(Step(name="step2", source=["y = max(x, 3)\nid(y)"]))
+    pipeline.add_step(Step(name="step3", source=["max = y"]))
+
+    pipeline.add_edge("step1", "step2")
+    pipeline.add_edge("step2", "step3")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection()
+    assert sorted(pipeline.get_step("step1").outs) == ["x"]
+    assert sorted(pipeline.get_step("step2").ins) == ["x"]
+    assert sorted(pipeline.get_step("step2").outs) == ["y"]
+    assert sorted(pipeline.get_step("step3").ins) == ["y"]
