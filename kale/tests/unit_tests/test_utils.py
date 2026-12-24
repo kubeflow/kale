@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import pytest
+
 from kale.common import utils
 from kale.pipeline import SecurityContextConfig
 
@@ -40,6 +42,26 @@ some other code
 some other code
     """
     assert utils.comment_magic_commands(code) == target.strip()
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "message = (\n    'accuracy: %.2f'\n    % accuracy\n)",
+        "remainder = total \\\n    % batch_size",
+        'query = """\n%s rows\n""" % rows',
+    ],
+)
+def test_comment_magic_commands_keeps_operators(code):
+    """Test that a line continuing a statement is not taken for a magic."""
+    assert utils.comment_magic_commands(code) == code
+
+
+def test_comment_magic_commands_after_blank_line():
+    """Test that a magic is commented also when a blank line precedes it."""
+    code = "x = 1\n\n%matplotlib inline\n\n    %time y = 2"
+    target = "x = 1\n\n#%matplotlib inline\n\n#    %time y = 2"
+    assert utils.comment_magic_commands(code) == target
 
 
 def test_dedent_no_op():

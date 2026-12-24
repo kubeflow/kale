@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import errno
+import io
 import json
 import logging
 import os
@@ -21,6 +22,7 @@ import re
 import shutil
 import string
 import sys
+import tokenize
 from typing import Any
 import urllib
 
@@ -97,10 +99,30 @@ def remove_ansi_color_sequences(text):
     return ansi_color_escape.sub("", text)
 
 
+def _is_incomplete(code):
+    """Whether the last statement or string of the code goes on in the next line."""
+    try:
+        for _ in tokenize.generate_tokens(io.StringIO(code + "\n").readline):
+            pass
+    except tokenize.TokenError as e:
+        return "EOF in multi-line" in e.args[0]
+    except SyntaxError:
+        pass
+    return False
+
+
 def comment_magic_commands(code):
-    """Comment the magic commands in a code block."""
-    magic_pattern = re.compile(r"^(\s*%%?.*)$", re.MULTILINE)
-    return re.sub(magic_pattern, r"#\1", code.strip())
+    """Comment the magic commands in a code block.
+
+    A line that starts with '%' but continues the statement above it is not a
+    magic command, it is the modulo or string formatting operator.
+    """
+    lines = []
+    for line in code.strip().split("\n"):
+        if line.lstrip().startswith("%") and not _is_incomplete("\n".join(lines)):
+            line = f"#{line}"
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def encode_url_component(component: str):
