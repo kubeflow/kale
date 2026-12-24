@@ -140,3 +140,32 @@ def test_step_add_artifact_preserves_existing_typed_output():
 
     assert len(step.artifacts) == 1
     assert step.artifacts[0].type == "Model"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"labels": {"bad key!": "value"}},
+        {"annotations": {"bad key!": "value"}},
+        {"limits": {"!cpu": "1"}},
+        {"limits": {"memory": "1 GB"}},
+    ],
+)
+def test_step_config_rejects_invalid_keys_and_limit_values(config):
+    """Labels, annotations and limits that Kubernetes would reject fail when the
+    step is created instead of when the pipeline runs."""
+    with pytest.raises(ValueError, match="Not a valid K8s"):
+        Step(source=["x = 1"], name="train", **config)
+
+
+def test_step_config_accepts_valid_labels_annotations_and_limits():
+    config = {
+        "labels": {"app.kubernetes.io/name": "kale"},
+        "annotations": {"sidecar.istio.io/inject": "false"},
+        "limits": {"nvidia.com/gpu": "1", "nvidia.com/mig-1g.5gb": "1", "memory": "1.5Gi"},
+    }
+    step = Step(source=["x = 1"], name="train", **config)
+
+    assert step.config.labels == config["labels"]
+    assert step.config.annotations == config["annotations"]
+    assert step.config.limits == config["limits"]
