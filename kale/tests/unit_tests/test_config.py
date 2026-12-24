@@ -16,6 +16,7 @@ import pytest
 
 from kale import NotebookConfig
 from kale.pipeline import VolumeConfig
+from kale.step import StepConfig
 
 
 @pytest.mark.parametrize(
@@ -109,3 +110,33 @@ def test_nested_configs(dummy_nb_config, configs):
         "parallelTrialCount": 3,
     }
     assert config.katib_metadata.to_dict() == res
+
+
+def test_update_config_keeps_existing_values():
+    """Test that update only adds what the config does not set yet."""
+    config = StepConfig(name="train", labels={"team": "ml"}, enable_caching=False)
+    config.update(
+        {
+            "labels": {"team": "web", "env": "dev"},
+            "enable_caching": True,
+            "base_image": "python:3.12",
+        }
+    )
+    assert config.labels == {"team": "ml", "env": "dev"}
+    assert config.enable_caching is False
+    assert config.base_image == "python:3.12"
+
+
+def test_patch_config_overrides_existing_values():
+    """Test that patch gives precedence to the provided values."""
+    config = StepConfig(name="train", labels={"team": "ml", "env": "dev"}, enable_caching=False)
+    config.patch({"labels": {"team": "web"}, "enable_caching": True})
+    assert config.labels == {"team": "web", "env": "dev"}
+    assert config.enable_caching is True
+
+
+def test_update_config_wrong_type():
+    """Test that update raises when a value does not have the type of its field."""
+    config = StepConfig(name="train")
+    with pytest.raises(RuntimeError, match="different types"):
+        config.update({"labels": "team"})
