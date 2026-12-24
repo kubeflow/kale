@@ -14,6 +14,8 @@
 
 """Unit tests for the imports module."""
 
+import sys
+
 import pytest
 
 from kale.common.imports import (
@@ -281,6 +283,11 @@ from collections import defaultdict
 """
         result = get_packages_to_install(code)
         assert result == set()
+
+    def test_all_stdlib_modules_are_skipped(self):
+        """No module of the running Python's standard library is installed."""
+        code = "\n".join(f"import {module}" for module in sys.stdlib_module_names)
+        assert get_packages_to_install(code) == set()
 
     def test_single_package(self):
         """Test code with single third-party package."""

@@ -26,10 +26,11 @@ The key components are:
 
 import ast
 from dataclasses import dataclass
+import sys
 
 # Python standard library modules (should not be pip installed)
-# This is a comprehensive list for Python 3.10+
-STDLIB_MODULES: set[str] = {
+# The explicit names cover submodules and modules removed from newer Python versions
+STDLIB_MODULES: set[str] = set(sys.stdlib_module_names) | {
     # Built-in modules
     "abc",
     "aifc",
