@@ -149,7 +149,7 @@ def get_marshal_candidates(code):
                         names.add(_n.asname)
             if isinstance(node, ast.Tuple | ast.List):
                 names.update(get_list_tuple_names(node))
-    return names
+    return frozenset(names)
 
 
 def parse_functions(code):
