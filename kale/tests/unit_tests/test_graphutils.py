@@ -39,3 +39,15 @@ def test_get_ordered_ancestors():
 
     ancs = ["C", "D", "E", "B", "A"]
     assert graphutils.get_ordered_ancestors(g, "R") == ancs
+
+
+def test_get_ordered_ancestors_with_shortcut_edge():
+    """An edge that skips steps does not move an ancestor before later ones."""
+    g = nx.DiGraph()
+    g.add_edge("A", "B")
+    g.add_edge("B", "C")
+    g.add_edge("C", "R")
+    assert graphutils.get_ordered_ancestors(g, "R") == ["C", "B", "A"]
+
+    g.add_edge("A", "R")
+    assert graphutils.get_ordered_ancestors(g, "R") == ["C", "B", "A"]

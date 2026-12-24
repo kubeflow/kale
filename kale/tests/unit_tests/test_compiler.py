@@ -187,3 +187,26 @@ def test_annotation_values_with_non_ascii_survive_in_dsl(tmp_path, monkeypatch):
         "example.com/owner": "ML team \U0001f600 caf\u00e9",
         "example.com/note": 'it\'s "fine"',
     }
+
+
+@pytest.mark.parametrize("report_deps", [["prev:preprocess"], ["prev:preprocess", "prev:load"]])
+def test_input_comes_from_the_last_step_that_changed_it(tmp_path, monkeypatch, report_deps):
+    """An extra dependency on an earlier step must not bring back the old value."""
+    nb = nbformat.v4.new_notebook()
+    nb.metadata["kubeflow_notebook"] = {"pipeline_name": "prices", "experiment_name": "test"}
+    for tags, source in [
+        (["step:load"], "prices = [10, 12, -999]"),
+        (["step:preprocess", "prev:load"], "prices = [p for p in prices if p > 0]"),
+        (["step:report", *report_deps], "print(sum(prices))"),
+    ]:
+        nb.cells.append(nbformat.v4.new_code_cell(source=source, metadata={"tags": tags}))
+    nb_path = tmp_path / "prices.ipynb"
+    nbformat.write(nb, str(nb_path))
+    monkeypatch.chdir(tmp_path)
+
+    processor = NotebookProcessor(str(nb_path))
+    pipeline = processor.run()
+    dsl = Compiler(pipeline, processor.get_imports_and_functions()).generate_dsl()
+
+    report_call = dsl[dsl.index("report_task = ") :]
+    assert 'prices_input_artifact=preprocess_task.outputs["prices_output_artifact"]' in report_call

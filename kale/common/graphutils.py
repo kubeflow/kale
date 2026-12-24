@@ -71,7 +71,16 @@ def get_ordered_ancestors(g: nx.DiGraph, node):
             if p not in ancs:
                 ancs.append(p)
                 q.append(p)
-    return ancs
+
+    # An ancestor with paths of different lengths to `node` belongs to the layer
+    # of its longest path. Otherwise it could come before a step that runs after
+    # it, for example when `node` also depends directly on the first step.
+    layers = {node: 0}
+    for cur in reversed(list(nx.topological_sort(g))):
+        if cur in layers:
+            for p in g.predecessors(cur):
+                layers[p] = max(layers.get(p, 0), layers[cur] + 1)
+    return sorted(ancs, key=layers.get)
 
 
 def get_leaf_nodes(g: nx.DiGraph):
