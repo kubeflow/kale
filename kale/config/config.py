@@ -266,20 +266,14 @@ class Config(ABC):
               If set to False, add just new configs and ignore existing ones.
         """
         for name, value in configs.items():
-            if not isinstance(value, type(self._get(name))):
+            current = self._get(name)
+            field = self._fields[name]
+            if not isinstance(value, field.type):
                 raise RuntimeError("Trying to merge two configs with different types")
             if isinstance(value, dict):
-                # the existing dict fields take precedence in case of overlap
-                if patch:
-                    self._set(name, {**value, **self._get(name)})
-                else:
-                    self._set(name, {**self._get(name), **value})
-            else:
-                # XXX: We raise an error if we are asked to update/patch a
-                # non-dict attribute. We can consider implementing this if we
-                # need it. It should perform recursive patching on mutable
-                # fields.
-                raise RuntimeError("Cannot update or patch a non-dict attribute")
+                self._set(name, {**current, **value} if patch else {**value, **current})
+            elif patch or current == field.default_value:
+                self._set(name, value)
 
     def patch(self, configs: dict[str, Any]):
         """Equivalent to self.update(configs, patch=True)."""

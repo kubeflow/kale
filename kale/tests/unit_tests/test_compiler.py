@@ -187,3 +187,36 @@ def test_annotation_values_with_non_ascii_survive_in_dsl(tmp_path, monkeypatch):
         "example.com/owner": "ML team \U0001f600 caf\u00e9",
         "example.com/note": 'it\'s "fine"',
     }
+
+
+def test_steps_defaults_apply_unless_the_step_sets_its_own(tmp_path, monkeypatch):
+    """Every kind of steps default compiles, and a step's own tags win over it."""
+    nb = nbformat.v4.new_notebook()
+    nb.metadata["kubeflow_notebook"] = {
+        "pipeline_name": "defaults",
+        "experiment_name": "test",
+        "steps_defaults": [
+            "image:python:3.12",
+            "cache:disabled",
+            "report:disabled",
+            "label:team:web",
+            "limit:nvidia.com/gpu:1",
+        ],
+    }
+    own_tags = ["image:pytorch:2", "cache:enabled", "label:team:ml", "limit:nvidia.com/gpu:2"]
+    for tags in (["step:load"], ["step:train", "prev:load", *own_tags]):
+        nb.cells.append(nbformat.v4.new_code_cell(source="x = 1", metadata={"tags": tags}))
+    nb_path = tmp_path / "defaults.ipynb"
+    nbformat.write(nb, str(nb_path))
+    monkeypatch.chdir(tmp_path)
+
+    processor = NotebookProcessor(str(nb_path))
+    pipeline = processor.run()
+    Compiler(pipeline, processor.get_imports_and_functions()).generate_dsl()
+
+    load, train = (pipeline.get_step(name).config for name in ("load", "train"))
+    assert (load.base_image, load.enable_caching) == ("python:3.12", False)
+    assert (load.labels, load.limits) == ({"team": "web"}, {"nvidia.com/gpu": "1"})
+    assert (train.base_image, train.enable_caching) == ("pytorch:2", True)
+    assert (train.labels, train.limits) == ({"team": "ml"}, {"nvidia.com/gpu": "2"})
+    assert load.generate_html_report is train.generate_html_report is False
