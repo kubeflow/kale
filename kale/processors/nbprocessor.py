@@ -18,6 +18,7 @@ cell tags and notebook metadata, resolves static data dependencies, and
 produces a ready-to-compile :class:`~kale.pipeline.Pipeline`.
 """
 
+import builtins
 import logging
 import os
 import re
@@ -213,6 +214,9 @@ class NotebookProcessor:
         # number of leading `source` entries every step shares (imports and
         # functions), set once the notebook is parsed
         self._shared_block_count = 0
+        # builtin names, like `input` or `max`, that this pipeline uses for its
+        # own variables, set when the data dependencies are resolved
+        self._shadowed_builtins = set()
         self.nb_path = os.path.expanduser(nb_path)
         self._referencing = _referencing + (os.path.abspath(self.nb_path),)
         self.notebook = self._read_notebook()
@@ -579,7 +583,7 @@ class NotebookProcessor:
                 provider = None
                 for step in inner:
                     code = "\n".join(step.source)
-                    missing = set(flakeutils.pyflakes_report(code=code))
+                    missing = self._missing_names(code)
                     if var in set(astutils.get_marshal_candidates(code)) - missing:
                         provider = step
                 if provider is None:
@@ -592,9 +596,7 @@ class NotebookProcessor:
                 unit.produced_by[var] = provider.name
             for var in unit.ins:
                 consumers = [
-                    step
-                    for step in inner
-                    if var in flakeutils.pyflakes_report(code="\n".join(step.source))
+                    step for step in inner if var in self._missing_names("\n".join(step.source))
                 ]
                 if not consumers:
                     raise ValueError(
@@ -1135,6 +1137,10 @@ class NotebookProcessor:
             its detected `ins`, `outs`, `parameters`, and `fns_free_variables`
             to facilitate KFP v2 artifact handling.
         """
+        self._shadowed_builtins = set(self.pipeline.pipeline_parameters).intersection(dir(builtins))
+        for step in self.pipeline.steps:
+            self._shadowed_builtins |= astutils.get_assigned_builtins("\n".join(step.source))
+
         # resolve the data dependencies between steps, looping through the
         # graph
         for step in self.pipeline.steps:
@@ -1177,7 +1183,13 @@ class NotebookProcessor:
                 if isinstance(anc_step, SubPipeline):
                     # a notebook offers what its steps define, not every name
                     # they mention: one it is missing too is not one it can give
-                    marshal_candidates -= set(flakeutils.pyflakes_report(code=anc_source))
+                    marshal_candidates -= self._missing_names(anc_source)
+                # an ancestor that just calls the builtin does not provide it
+                marshal_candidates -= (
+                    self._shadowed_builtins
+                    - astutils.get_assigned_builtins(anc_source)
+                    - set(anc_step.ins)
+                )
                 outs = ins_left.intersection(marshal_candidates)
                 for out_name in outs:
                     # Heuristic for type inference:
@@ -1256,6 +1268,10 @@ class NotebookProcessor:
                 step.outs.append(trailing_var)
                 step.add_artifact(trailing_var, inferred_type, is_input=False)
 
+    def _missing_names(self, source_code: str) -> set[str]:
+        """Names that the code uses and that must come from somewhere else."""
+        return flakeutils.pyflakes_report(source_code, self._shadowed_builtins)
+
     def _detect_in_dependencies(self, source_code: str, pipeline_parameters: dict | None = None):
         """Detect missing names from one pipeline step source code.
 
@@ -1264,7 +1280,7 @@ class NotebookProcessor:
             pipeline_parameters: Pipeline parameters dict
         """
         commented_source_code = utils.comment_magic_commands(source_code)
-        ins = flakeutils.pyflakes_report(code=commented_source_code)
+        ins = self._missing_names(commented_source_code)
         # Pipeline parameters will be part of the names that are missing,
         # but of course we don't want to marshal them in as they will be
         # present as parameters
@@ -1323,7 +1339,7 @@ class NotebookProcessor:
         fns = astutils.parse_functions(source_code)
         for fn_name, fn in fns.items():
             code = imports_and_functions + "\n" + fn
-            free_vars = flakeutils.pyflakes_report(code=code)
+            free_vars = self._missing_names(code)
             # the pipeline parameters that are used in the function
             consumed_params = {}
             if step_parameters:

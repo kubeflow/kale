@@ -37,14 +37,19 @@ class StreamList:
         return self.out
 
 
-def pyflakes_report(code):
+def pyflakes_report(code, shadowed_builtins=()):
     """Inspect code using PyFlakes to detect any 'missing name' report.
 
     Args:
         code: A multiline string representing Python code
+        shadowed_builtins: Names of builtins to report like any other name,
+            because the code expects a variable of that name instead
 
     Returns: a list of names that have been reported missing by Flakes
     """
+    if shadowed_builtins:
+        # PyFlakes never reports a builtin, unless it is deleted first
+        code = f"del {', '.join(sorted(shadowed_builtins))}\n{code}"
     flakes_stdout = StreamList()
     flakes_stderr = StreamList()
     rep = pyflakes_reporter.Reporter(flakes_stdout.reset(), flakes_stderr.reset())

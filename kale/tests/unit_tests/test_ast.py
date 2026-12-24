@@ -90,6 +90,24 @@ def test_get_marshal_candidates(code, target):
     assert sorted(res) == sorted(target)
 
 
+@pytest.mark.parametrize(
+    "code,target",
+    [
+        ("x = max(1, 2)", set()),
+        ("%matplotlib inline\nmax = 2", {"max"}),
+        ("id, (type, *input) = 1, (2, 3)", {"id", "type", "input"}),
+        ("for id in range(3):\n    sum += id", {"id", "sum"}),
+        ("from numpy import max, add as sum", {"max", "sum"}),
+        ("def filter(input):\n    max = 1", {"filter"}),
+        ("x = [id for id in ids]\ny = lambda input: input", set()),
+        ("x = = 1", set()),
+    ],
+)
+def test_get_assigned_builtins(code, target):
+    """Tests get_assigned_builtins function."""
+    assert kale_ast.get_assigned_builtins(code) == target
+
+
 def test_get_marshal_candidates_exc():
     """Tests exception when passing a wrong code snippet."""
     with pytest.raises(SyntaxError):

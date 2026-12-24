@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import ast
+import builtins
 from collections import deque
 from collections.abc import Callable
 from functools import lru_cache
@@ -150,6 +151,36 @@ def get_marshal_candidates(code):
             if isinstance(node, ast.Tuple | ast.List):
                 names.update(get_list_tuple_names(node))
     return names
+
+
+def get_assigned_builtins(code):
+    """Get the names of the builtins that the code reuses for its own variables.
+
+    Args:
+        code (str): multiline string representing Python code
+
+    Returns (set(str)): the builtin names bound at the top level of the code
+    """
+    names = set()
+    try:
+        nodes = [ast.parse(utils.comment_magic_commands(code))]
+    except SyntaxError:
+        # PyFlakes reports it, together with the code
+        return names
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.alias):
+            names.add(node.asname or node.name.split(".")[0])
+        elif isinstance(node, ast.comprehension):
+            # its variables exist only inside the comprehension
+            nodes.extend([node.iter, *node.ifs])
+        elif not isinstance(node, ast.Lambda):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                names.add(node.id)
+            nodes.extend(ast.iter_child_nodes(node))
+    return names.intersection(dir(builtins))
 
 
 def parse_functions(code):
