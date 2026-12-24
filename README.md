@@ -22,6 +22,7 @@
 
 Latest News 🔥
 
+- [2026/12] Kubeflow Kale v2.4 is released!
 - [2026/09] Kubeflow Kale v2.3 is released!
 - [2026/08] Kubeflow Kale v2.2 is released!
 - [2026/06] Kubeflow Kale v2.1 is released!
