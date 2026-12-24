@@ -20,6 +20,7 @@ import logging
 import os
 import re
 from shutil import copyfile
+import sys
 import tempfile
 import time
 from typing import Any
@@ -93,6 +94,12 @@ def get_pipeline_version_id(version_name: str, pipeline_id: str, host: str = Non
     return version_id
 
 
+def _forget_generated_modules(prefix: str):
+    """Remove the generated per-notebook modules from Python's import cache."""
+    for name in [name for name in sys.modules if name.startswith(prefix)]:
+        del sys.modules[name]
+
+
 def compile_pipeline(pipeline_source: str, pipeline_name: str) -> str:
     """Read in the generated python script and compile it to a KFP package."""
     # create a tmp folder
@@ -112,7 +119,16 @@ def compile_pipeline(pipeline_source: str, pipeline_name: str) -> str:
     path = tmp_dir + "/" + "pipeline_code.py"
     spec = importlib.util.spec_from_file_location(tmp_dir.split("/")[-1], path)
     foo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(foo)
+    # The panel compiles every time in the same kernel. Drop the generated
+    # modules a previous compile imported, or the script would get those cached
+    # copies back instead of the ones just generated.
+    _forget_generated_modules(MODULE_PREFIX)
+    try:
+        spec.loader.exec_module(foo)
+    finally:
+        # The script puts its own directory on sys.path to import those modules.
+        if tmp_dir in sys.path:
+            sys.path.remove(tmp_dir)
 
     # path to generated pipeline package
     pipeline_package = os.path.join(
