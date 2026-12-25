@@ -26,6 +26,10 @@ import kale.common.flakeutils
         ("a = foo(b)", ["foo", "b"]),
         ("a = b\nfoo(b)", ["b", "foo"]),
         ("foo(b)", ["foo", "b"]),
+        # a star import must not hide the missing names, nor be reported as one
+        ("from os.path import *\na = b", ["b"]),
+        ("from os.path import *\na = join(b, c)", ["join", "b", "c"]),
+        ("from os.path import *\nb = 1\na = b", []),
     ],
 )
 def test_pyflakes_report(code, target):
@@ -99,6 +103,71 @@ foo()
 
     notebook_processor.pipeline = pipeline
     notebook_processor.dependencies_detection()
+    assert sorted(pipeline.get_step("step1").ins) == []
+    assert sorted(pipeline.get_step("step1").outs) == ["x"]
+    assert sorted(pipeline.get_step("step2").ins) == ["x"]
+    assert sorted(pipeline.get_step("step2").outs) == ["foo", "x"]
+    assert sorted(pipeline.get_step("step3").ins) == ["foo", "x"]
+    assert sorted(pipeline.get_step("step3").outs) == []
+
+
+def test_dependencies_detection_star_import_in_step(notebook_processor, dummy_nb_config):
+    """A star import in the steps' code keeps the data dependencies."""
+    pipeline = Pipeline(dummy_nb_config)
+    star_import = "from os.path import *"
+
+    _source = [
+        """
+x = 5
+def foo():
+    print(x)
+"""
+    ]
+    pipeline.add_step(Step(name="step1", source=[star_import] + _source))
+
+    _source = [
+        """
+foo()
+print(x)
+"""
+    ]
+    pipeline.add_step(Step(name="step2", source=[star_import] + _source))
+
+    pipeline.add_edge("step1", "step2")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection()
+    assert sorted(pipeline.get_step("step1").ins) == []
+    assert sorted(pipeline.get_step("step1").outs) == ["foo", "x"]
+    assert sorted(pipeline.get_step("step2").ins) == ["foo", "x"]
+    assert sorted(pipeline.get_step("step2").outs) == []
+
+
+def test_dependencies_detection_star_import_in_imports(notebook_processor, dummy_nb_config):
+    """A star import in the `imports` cell keeps functions' free variables."""
+    imports_and_functions = "from os.path import *"
+
+    pipeline = Pipeline(dummy_nb_config)
+
+    _source = ["x = 5"]
+    pipeline.add_step(Step(name="step1", source=_prepend_to_source(_source, imports_and_functions)))
+
+    _source = [
+        """
+def foo():
+    print(x)
+"""
+    ]
+    pipeline.add_step(Step(name="step2", source=_prepend_to_source(_source, imports_and_functions)))
+
+    _source = ["foo()"]
+    pipeline.add_step(Step(name="step3", source=_prepend_to_source(_source, imports_and_functions)))
+
+    pipeline.add_edge("step1", "step2")
+    pipeline.add_edge("step2", "step3")
+
+    notebook_processor.pipeline = pipeline
+    notebook_processor.dependencies_detection(imports_and_functions)
     assert sorted(pipeline.get_step("step1").ins) == []
     assert sorted(pipeline.get_step("step1").outs) == ["x"]
     assert sorted(pipeline.get_step("step2").ins) == ["x"]
