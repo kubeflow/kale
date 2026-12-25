@@ -20,7 +20,11 @@ import {
   BaseError,
 } from './RPCUtils';
 
-import { DeployProgressState, RunPipeline } from '../widgets/deploys-progress/DeployProgress';
+import {
+  DeployProgressState,
+  isRunFinished,
+  RunPipeline,
+} from '../widgets/deploys-progress/DeployProgress';
 
 type OnUpdateCallbak = (params: Partial<DeployProgressState>) => void;
 
@@ -175,20 +179,37 @@ export default class Commands {
     }
   };
 
-  pollRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak) {
-    _legacy_executeRpcAndShowRPCError(
-      this._notebook,
-      this._kernel,
-      'kfp.get_run',
-      {
-        run_id: runPipeline.id,
-      },
-    ).then(run => {
-      onUpdate({ runPipeline: run });
-      if (run && (run.status === 'Running' || run.status === null)) {
-        setTimeout(() => this.pollRun(run, onUpdate), 2000);
+  /**
+   * Report the status of a run until it finishes. Returns a function that stops
+   * the polling.
+   */
+  pollRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak): () => void {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = async () => {
+      const run: RunPipeline | null = await _legacy_executeRpcAndShowRPCError(
+        this._notebook,
+        this._kernel,
+        'kfp.get_run',
+        {
+          run_id: runPipeline.id,
+        },
+      );
+      if (stopped || !run) {
+        return;
       }
-    });
+      onUpdate({ runPipeline: run });
+      if (!isRunFinished(run)) {
+        timer = setTimeout(poll, 2000);
+      }
+    };
+    poll();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }
 
   validateMetadata = async (
