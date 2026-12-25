@@ -75,8 +75,9 @@ def get_annotation_or_label_from_tag(tag_parts):
 
     Returns (tuple): key (annotation or label name), values
     """
-    # Since value can be anything, merge together everything that's left.
-    return tag_parts[0], "".join(tag_parts[1:])
+    # The value can be anything, including ':' (URLs, timestamps, JSON), so
+    # put back the separators that splitting the tag removed.
+    return tag_parts[0], TAG_SEPARATOR.join(tag_parts[1:])
 
 
 def get_limit_from_tag(tag_parts):
@@ -224,7 +225,14 @@ class NotebookProcessor:
         # Initialize config and pipeline (previously in BaseProcessor)
         self.config = config
         if not config and not skip_validation:
-            self.config = NotebookConfig(**{**kwargs, **nb_metadata})
+            # kwargs are fallbacks that sit below the notebook's metadata. The
+            # labextension saves unset fields as empty strings, so an empty or
+            # missing value must not shadow a fallback: otherwise a notebook
+            # saved with `"experiment_name": ""` ends up with no name at all.
+            fallbacks = {
+                key: value for key, value in kwargs.items() if nb_metadata.get(key) in ("", None)
+            }
+            self.config = NotebookConfig(**{**kwargs, **nb_metadata, **fallbacks})
         self.pipeline = Pipeline(self.config) if self.config else None
 
     def _read_notebook(self):
