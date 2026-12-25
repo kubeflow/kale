@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import { Kernel } from '@jupyterlab/services';
 import { IDocumentManager } from '@jupyterlab/docmanager';
@@ -74,6 +74,7 @@ export function useDeployment({
   const namespaceRef = useRef('');
   const deployDebugMessageRef = useRef(false);
   const deploymentTypeRef = useRef<DeployType>('compile');
+  const stopPollingRef = useRef<(() => void) | null>(null);
 
   const syncRefs = useCallback(
     (
@@ -92,9 +93,17 @@ export function useDeployment({
     setDeployProgress(prev => (prev ? { ...prev, ...progress } : progress));
   }, []);
 
-  const onPanelRemove = useCallback(() => {
-    setDeployProgress(null);
+  const stopPolling = useCallback(() => {
+    stopPollingRef.current?.();
+    stopPollingRef.current = null;
   }, []);
+
+  useEffect(() => stopPolling, [stopPolling]);
+
+  const onPanelRemove = useCallback(() => {
+    stopPolling();
+    setDeployProgress(null);
+  }, [stopPolling]);
 
   const getActiveNotebook = useCallback(
     (): NotebookPanel | null => tracker.currentWidget,
@@ -251,7 +260,10 @@ export function useDeployment({
         progressCallback,
       );
       if (runPipeline) {
-        commands.pollRun(runPipeline, progressCallback);
+        stopPollingRef.current = commands.pollRun(
+          runPipeline,
+          progressCallback,
+        );
       }
     }
 
@@ -271,12 +283,13 @@ export function useDeployment({
     (type: DeployType) => {
       if (!runDeploymentRef.current) {
         deploymentTypeRef.current = type;
+        stopPolling();
         setRunDeployment(true);
         setDeployProgress(null);
         runDeploymentCommand();
       }
     },
-    [runDeploymentCommand],
+    [runDeploymentCommand, stopPolling],
   );
 
   const triggerCompile = useCallback(() => {
