@@ -179,9 +179,12 @@ result = myfoo()
 ```
 
 Kale can't see inside `mymodule`, so it doesn't know that `myfoo` comes from
-there. It may try to marshal `myfoo` as an input to `A` and crash.
-**Solution**: use explicit imports (`from mymodule import myfoo`). Star
-imports should be avoided in Kale notebooks.
+there. It treats `myfoo` like any other name `A` uses without defining it:
+if an earlier step also mentions `myfoo`, Kale marshals it from that step
+into `A`, which is wasted work and fails when the object can't be
+serialized. **Solution**: use explicit imports
+(`from mymodule import myfoo`). Star imports should be avoided in Kale
+notebooks.
 
 See [Troubleshooting](../user-guide/troubleshooting.md) for the wider list of runtime
 issues and how to diagnose them.

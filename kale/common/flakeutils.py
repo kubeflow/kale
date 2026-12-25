@@ -12,9 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import re
+from pyflakes import (
+    api as pyflakes_api,
+    messages as pyflakes_messages,
+    reporter as pyflakes_reporter,
+)
 
-from pyflakes import api as pyflakes_api, reporter as pyflakes_reporter
+# Flakes messages that name a variable the code uses but does not define.
+# `ImportStarUsage` is what Flakes reports in place of `UndefinedName` once the
+# code contains a star import (`from module import *`): the name may come from
+# that module, or may be missing. Kale cannot look inside the module, so it
+# treats such names as missing; they are marshalled only if an ancestor step
+# provides them.
+_MISSING_NAME_MESSAGES = (
+    pyflakes_messages.UndefinedName,
+    pyflakes_messages.UndefinedExport,
+    pyflakes_messages.ImportStarUsage,
+)
 
 
 class StreamList:
@@ -37,17 +51,29 @@ class StreamList:
         return self.out
 
 
+class MessageReporter(pyflakes_reporter.Reporter):
+    """Flakes reporter that keeps the reported messages as objects."""
+
+    def __init__(self, warning_stream, error_stream):
+        super().__init__(warning_stream, error_stream)
+        self.messages = []
+
+    def flake(self, message):
+        """Store a Flakes message instead of printing it."""
+        self.messages.append(message)
+
+
 def pyflakes_report(code):
     """Inspect code using PyFlakes to detect any 'missing name' report.
 
     Args:
         code: A multiline string representing Python code
 
-    Returns: a list of names that have been reported missing by Flakes
+    Returns: a set of names that have been reported missing by Flakes
     """
     flakes_stdout = StreamList()
     flakes_stderr = StreamList()
-    rep = pyflakes_reporter.Reporter(flakes_stdout.reset(), flakes_stderr.reset())
+    rep = MessageReporter(flakes_stdout.reset(), flakes_stderr.reset())
     pyflakes_api.check(code, filename="kale", reporter=rep)
 
     # the stderr stream should be used just for compilation error, so if any
@@ -57,16 +83,13 @@ def pyflakes_report(code):
             "Flakes reported the following error:\n{}".format("\t" + "\t".join(rep._stderr()))
         )
 
-    # Match names
-    p = r"'(.+?)'"
-
-    out = rep._stdout()
     # Using a `set` to avoid repeating the same var names in case they are
-    # reported missing multiple times by flakes
-    undef_vars = set()
-    # iterate over all the flakes report output, keeping only lines
-    # with 'undefined name' reports
-    for line in filter(lambda a: a != "\n" and "undefined name" in a, out):
-        var_search = re.search(p, line)
-        undef_vars.add(var_search.group(1))
-    return undef_vars
+    # reported missing multiple times by flakes. The name is always the first
+    # argument of the message; reading it from the message object, instead of
+    # from its text, keeps Kale from mistaking other reports for names (e.g.
+    # "'from x import *' used; unable to detect undefined names").
+    return {
+        message.message_args[0]
+        for message in rep.messages
+        if isinstance(message, _MISSING_NAME_MESSAGES)
+    }
