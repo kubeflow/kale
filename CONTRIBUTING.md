@@ -276,6 +276,12 @@ Open the project in VS Code - debug configurations are provided in `.vscode/laun
 - Debug All Unit Tests
 - Debug Kale CLI
 - Debug JupyterLab
+- Debug Frontend Tests (Jest)
+- Debug Frontend (Chrome)
+
+To use "Debug Frontend (Chrome)", start JupyterLab first (`make jupyter`), then launch the config and log in with the token.
+
+When debugging frontend changes, also run `make watch-labextension` in a separate terminal so the extension is rebuilt automatically as you edit.
 
 
 ## Development Checklist
@@ -286,6 +292,20 @@ Open the project in VS Code - debug configurations are provided in `.vscode/laun
 4. Run linting: `make lint`
 5. Update fixtures if template output changed
 6. Commit your changes
+
+## Working with AI Agents
+
+You can use AI coding tools to contribute to Kale. [AGENTS.md](AGENTS.md) holds the rules an agent needs to work in this repository (commands, repository map, the invariants reviewers check), and `CLAUDE.md` points to it. The `.claude/` directory holds shared settings and skills for Claude Code.
+
+The same standards apply whether a person or a tool wrote the code:
+
+- You are the author. You must understand every line you submit and be able to explain and defend it in review.
+- Disclose AI assistance in the PR description: name the tool and say what it was used for (for example, "Claude Code wrote the first draft of the tests"). A trivial use such as autocomplete does not need a note.
+- The DCO sign-off is yours. An agent cannot certify the origin of a contribution for you.
+- Run the checks yourself before asking for review, and say in the PR what you ran.
+- Do not post unreviewed agent output as review comments or issue reports.
+
+A PR whose author cannot answer questions about it may be closed.
 
 ## Releasing
 
