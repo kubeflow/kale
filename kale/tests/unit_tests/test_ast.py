@@ -12,8 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import ast
-
 import pytest
 from testfixtures import compare
 
@@ -82,6 +80,30 @@ def fun()
         # async functions are treated like regular functions: the function
         # name is a candidate, their local variables must not leak out.
         (_async_snippet, ["_test", "_test2"]),
+        # comprehension targets and lambda parameters are local to them
+        ("squares = [i * i for i in items]", ["squares", "items"]),
+        ("s = {i for i in items if i > n}", ["s", "items", "n"]),
+        ("d = {k: v for k, v in pairs}", ["d", "pairs"]),
+        ("total = sum(i for i in range(n))", ["total", "sum", "range", "n"]),
+        ("m = [[j for j in row] for row in grid]", ["m", "grid"]),
+        ("m = [j for row in grid for j in row]", ["m", "grid"]),
+        ("i = 5\ns = [i for i in r]", ["i", "s", "r"]),
+        # a subscript target reads its names and writes into the container
+        ("[0 for d[k] in items]", ["d", "k", "items"]),
+        ("f = lambda i, *args, k=default: i + k + x", ["f", "default", "x"]),
+        ("f = lambda a, /, b=d1, **kw: a + b", ["f", "d1"]),
+        # a walrus inside a lambda binds in the lambda
+        ("f = lambda: (y := g())", ["f", "g"]),
+        ("f = lambda: (y := g()) + y", ["f", "g"]),
+        # a walrus target binds in the enclosing scope
+        ("ys = [(y := f(i)) for i in items]", ["ys", "y", "f", "items"]),
+        # a bare annotation binds nothing
+        ("i: int", ["int"]),
+        ("i: int = 3", ["i", "int"]),
+        ("obj.attr: int", ["obj", "int"]),
+        ("d[k]: int", ["d", "k", "int"]),
+        ("for i in items:\n    pass", ["i", "items"]),
+        ("a, *b = values", ["a", "b", "values"]),
     ],
 )
 def test_get_marshal_candidates(code, target):
@@ -94,24 +116,6 @@ def test_get_marshal_candidates_exc():
     """Tests exception when passing a wrong code snippet."""
     with pytest.raises(SyntaxError):
         kale_ast.get_marshal_candidates(_wrong_code_snippet)
-
-
-@pytest.mark.parametrize(
-    "code,target",
-    [
-        ("()", []),
-        ("[]", []),
-        ("(a,)", ["a"]),
-        ("[a,]", ["a"]),
-        ("(a,(b,))", ["a", "b"]),
-        ("[a,[b,]]", ["a", "b"]),
-    ],
-)
-def test_get_list_tuple_names(code, target):
-    """Test list_tuple_names function."""
-    tree = ast.parse(code)
-    res = kale_ast.get_list_tuple_names(tree.body[0].value)
-    assert sorted(res) == sorted(target)
 
 
 @pytest.mark.parametrize(
