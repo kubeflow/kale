@@ -18,7 +18,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import LaunchIcon from '@mui/icons-material/Launch';
 import ErrorIcon from '@mui/icons-material/Error';
 import UnknownIcon from '@mui/icons-material/Help';
-import PendingIcon from '@mui/icons-material/Schedule';
 import SkippedIcon from '@mui/icons-material/SkipNext';
 import SuccessIcon from '@mui/icons-material/CheckCircle';
 import GetAppIcon from '@mui/icons-material/GetApp';
@@ -62,17 +61,17 @@ export type DeployProgressState = {
   deployPanelCustomLinks?: IDeployPanelCustomLinks;
 };
 
-// From kubeflow/pipelines repo
+// KFP v2 runtime states (V2beta1RuntimeState)
 enum PipelineStatus {
-  ERROR = 'ERROR',
-  FAILED = 'FAILED',
+  UNSPECIFIED = 'RUNTIME_STATE_UNSPECIFIED',
   PENDING = 'PENDING',
   RUNNING = 'RUNNING',
-  SKIPPED = 'SKIPPED',
   SUCCEEDED = 'SUCCEEDED',
-  TERMINATING = 'TERMINATING',
-  TERMINATED = 'TERMINATED',
-  UNKNOWN = 'UNKNOWN',
+  SKIPPED = 'SKIPPED',
+  FAILED = 'FAILED',
+  CANCELING = 'CANCELING',
+  CANCELED = 'CANCELED',
+  PAUSED = 'PAUSED',
 }
 
 interface IDeployProgressProps extends DeployProgressState {
@@ -125,14 +124,18 @@ export const DeployProgress: React.FunctionComponent<
 
   const getRunText = (pipeline: RunPipeline) => {
     switch (pipeline.status) {
-      case null:
-      case 'Running':
-        return 'View';
-      case 'Terminating':
-      case 'Failed':
-        return pipeline.status as string;
-      default:
+      case PipelineStatus.SUCCEEDED:
         return 'Done';
+      case PipelineStatus.SKIPPED:
+        return 'Skipped';
+      case PipelineStatus.FAILED:
+        return 'Failed';
+      case PipelineStatus.CANCELING:
+        return 'Canceling';
+      case PipelineStatus.CANCELED:
+        return 'Canceled';
+      default:
+        return 'Run submitted to KFP';
     }
   };
 
@@ -140,30 +143,15 @@ export const DeployProgress: React.FunctionComponent<
     let IconComponent: any = UnknownIcon;
     let iconColor = '#5f6368';
     switch (pipeline.status) {
-      case PipelineStatus.ERROR:
-        IconComponent = ErrorIcon;
-        iconColor = DeployUtils.color.errorText;
-        // title = 'Error';
-        break;
       case PipelineStatus.FAILED:
         IconComponent = ErrorIcon;
         iconColor = DeployUtils.color.errorText;
         // title = 'Failed';
         break;
-      case PipelineStatus.PENDING:
-        IconComponent = PendingIcon;
-        iconColor = DeployUtils.color.weak;
-        // title = 'Pending';
-        break;
-      case PipelineStatus.RUNNING:
+      case PipelineStatus.CANCELING:
         IconComponent = StatusRunning;
         iconColor = DeployUtils.color.blue;
-        // title = 'Running';
-        break;
-      case PipelineStatus.TERMINATING:
-        IconComponent = StatusRunning;
-        iconColor = DeployUtils.color.blue;
-        // title = 'Terminating';
+        // title = 'Canceling';
         break;
       case PipelineStatus.SKIPPED:
         IconComponent = SkippedIcon;
@@ -174,12 +162,19 @@ export const DeployProgress: React.FunctionComponent<
         iconColor = DeployUtils.color.success;
         // title = 'Succeeded';
         break;
-      case PipelineStatus.TERMINATED:
+      case PipelineStatus.CANCELED:
         IconComponent = TerminatedIcon;
         iconColor = DeployUtils.color.terminated;
-        // title = 'Terminated';
+        // title = 'Canceled';
         break;
-      case PipelineStatus.UNKNOWN:
+      case PipelineStatus.PENDING:
+      case PipelineStatus.RUNNING:
+      case PipelineStatus.PAUSED:
+      case PipelineStatus.UNSPECIFIED:
+      case null:
+        // The run was submitted. The status isn't refreshed, so link to KFP
+        // instead of showing a state that would soon be out of date.
+        IconComponent = LaunchIcon;
         break;
       default:
         console.error('pipeline status:', pipeline.status);

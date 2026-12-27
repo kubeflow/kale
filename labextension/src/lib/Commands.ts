@@ -175,7 +175,11 @@ export default class Commands {
     }
   };
 
-  pollRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak) {
+  /**
+   * Check the run once after it is submitted. The panel doesn't follow the run:
+   * long pipelines would keep the kernel busy, and the KFP UI shows the progress.
+   */
+  checkRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak) {
     _legacy_executeRpcAndShowRPCError(
       this._notebook,
       this._kernel,
@@ -184,9 +188,8 @@ export default class Commands {
         run_id: runPipeline.id,
       },
     ).then(run => {
-      onUpdate({ runPipeline: run });
-      if (run && (run.status === 'Running' || run.status === null)) {
-        setTimeout(() => this.pollRun(run, onUpdate), 2000);
+      if (run) {
+        onUpdate({ runPipeline: run });
       }
     });
   }

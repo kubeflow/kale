@@ -251,7 +251,7 @@ export function useDeployment({
         progressCallback,
       );
       if (runPipeline) {
-        commands.pollRun(runPipeline, progressCallback);
+        commands.checkRun(runPipeline, progressCallback);
       }
     }
 
