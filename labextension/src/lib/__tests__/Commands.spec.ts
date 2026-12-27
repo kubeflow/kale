@@ -24,7 +24,7 @@ const getRun = _legacy_executeRpcAndShowRPCError as jest.Mock;
 
 const run = (status: string | null) => ({ id: 'run-1', name: 'run', status });
 
-describe('Commands.pollRun', () => {
+describe('Commands.checkRun', () => {
   const commands = new Commands({} as any, {} as any);
 
   beforeEach(() => {
@@ -36,55 +36,23 @@ describe('Commands.pollRun', () => {
     jest.useRealTimers();
   });
 
-  const poll = (statuses: (string | null)[]) => {
-    statuses.forEach(status => getRun.mockResolvedValueOnce(run(status)));
-    const onUpdate = jest.fn();
-    const stop = commands.pollRun(run(null), onUpdate);
-    const seen = () => onUpdate.mock.calls.map(([x]) => x.runPipeline.status);
-    return { onUpdate, seen, stop };
-  };
-
-  it.each(['SUCCEEDED', 'FAILED', 'CANCELED', 'SKIPPED'])(
-    'follows a run until it is %s',
-    async finalStatus => {
-      const statuses = [
-        null,
-        'RUNTIME_STATE_UNSPECIFIED',
-        'PENDING',
-        'RUNNING',
-        'PAUSED',
-        'CANCELING',
-        finalStatus,
-      ];
-      const { seen } = poll(statuses);
+  it.each([null, 'PENDING', 'RUNNING', 'FAILED', 'SUCCEEDED'])(
+    'asks for the status once when the run is %s',
+    async status => {
+      getRun.mockResolvedValue(run(status));
+      const onUpdate = jest.fn();
+      commands.checkRun(run(null), onUpdate);
       await jest.advanceTimersByTimeAsync(60000);
-      expect(seen()).toEqual(statuses);
-      expect(getRun).toHaveBeenCalledTimes(statuses.length);
+      expect(onUpdate.mock.calls).toEqual([[{ runPipeline: run(status) }]]);
+      expect(getRun).toHaveBeenCalledTimes(1);
     },
   );
 
-  it('keeps the last status and stops when the run cannot be fetched', async () => {
-    const { seen } = poll(['RUNNING']);
-    getRun.mockResolvedValueOnce(null);
-    await jest.advanceTimersByTimeAsync(60000);
-    expect(seen()).toEqual(['RUNNING']);
-    expect(getRun).toHaveBeenCalledTimes(2);
-  });
-
-  it('makes no more requests once stopped', async () => {
-    const { seen, stop } = poll(['RUNNING', 'SUCCEEDED']);
-    await jest.advanceTimersByTimeAsync(0);
-    stop();
-    await jest.advanceTimersByTimeAsync(60000);
-    expect(seen()).toEqual(['RUNNING']);
-    expect(getRun).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores a response that arrives after it is stopped', async () => {
-    const { onUpdate, stop } = poll(['RUNNING']);
-    stop();
+  it('keeps the submitted run when the status cannot be fetched', async () => {
+    getRun.mockResolvedValue(null);
+    const onUpdate = jest.fn();
+    commands.checkRun(run(null), onUpdate);
     await jest.advanceTimersByTimeAsync(60000);
     expect(onUpdate).not.toHaveBeenCalled();
-    expect(getRun).toHaveBeenCalledTimes(1);
   });
 });

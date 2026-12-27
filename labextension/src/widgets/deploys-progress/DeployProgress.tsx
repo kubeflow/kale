@@ -18,7 +18,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import LaunchIcon from '@mui/icons-material/Launch';
 import ErrorIcon from '@mui/icons-material/Error';
 import UnknownIcon from '@mui/icons-material/Help';
-import PendingIcon from '@mui/icons-material/Schedule';
 import SkippedIcon from '@mui/icons-material/SkipNext';
 import SuccessIcon from '@mui/icons-material/CheckCircle';
 import GetAppIcon from '@mui/icons-material/GetApp';
@@ -74,18 +73,6 @@ enum PipelineStatus {
   CANCELED = 'CANCELED',
   PAUSED = 'PAUSED',
 }
-
-export const isRunFinished = (run: RunPipeline): boolean => {
-  switch (run.status) {
-    case PipelineStatus.SUCCEEDED:
-    case PipelineStatus.SKIPPED:
-    case PipelineStatus.FAILED:
-    case PipelineStatus.CANCELED:
-      return true;
-    default:
-      return false;
-  }
-};
 
 interface IDeployProgressProps extends DeployProgressState {
   onRemove?: () => void;
@@ -148,7 +135,7 @@ export const DeployProgress: React.FunctionComponent<
       case PipelineStatus.CANCELED:
         return 'Canceled';
       default:
-        return 'View';
+        return 'Run submitted to KFP';
     }
   };
 
@@ -160,16 +147,6 @@ export const DeployProgress: React.FunctionComponent<
         IconComponent = ErrorIcon;
         iconColor = DeployUtils.color.errorText;
         // title = 'Failed';
-        break;
-      case PipelineStatus.PENDING:
-      case PipelineStatus.PAUSED:
-        IconComponent = PendingIcon;
-        iconColor = DeployUtils.color.weak;
-        break;
-      case PipelineStatus.RUNNING:
-        IconComponent = StatusRunning;
-        iconColor = DeployUtils.color.blue;
-        // title = 'Running';
         break;
       case PipelineStatus.CANCELING:
         IconComponent = StatusRunning;
@@ -190,8 +167,14 @@ export const DeployProgress: React.FunctionComponent<
         iconColor = DeployUtils.color.terminated;
         // title = 'Canceled';
         break;
+      case PipelineStatus.PENDING:
+      case PipelineStatus.RUNNING:
+      case PipelineStatus.PAUSED:
       case PipelineStatus.UNSPECIFIED:
       case null:
+        // The run was submitted. The status isn't refreshed, so link to KFP
+        // instead of showing a state that would soon be out of date.
+        IconComponent = LaunchIcon;
         break;
       default:
         console.error('pipeline status:', pipeline.status);

@@ -20,11 +20,7 @@ import {
   BaseError,
 } from './RPCUtils';
 
-import {
-  DeployProgressState,
-  isRunFinished,
-  RunPipeline,
-} from '../widgets/deploys-progress/DeployProgress';
+import { DeployProgressState, RunPipeline } from '../widgets/deploys-progress/DeployProgress';
 
 type OnUpdateCallbak = (params: Partial<DeployProgressState>) => void;
 
@@ -180,36 +176,22 @@ export default class Commands {
   };
 
   /**
-   * Report the status of a run until it finishes. Returns a function that stops
-   * the polling.
+   * Check the run once after it is submitted. The panel doesn't follow the run:
+   * long pipelines would keep the kernel busy, and the KFP UI shows the progress.
    */
-  pollRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak): () => void {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const poll = async () => {
-      const run: RunPipeline | null = await _legacy_executeRpcAndShowRPCError(
-        this._notebook,
-        this._kernel,
-        'kfp.get_run',
-        {
-          run_id: runPipeline.id,
-        },
-      );
-      if (stopped || !run) {
-        return;
+  checkRun(runPipeline: RunPipeline, onUpdate: OnUpdateCallbak) {
+    _legacy_executeRpcAndShowRPCError(
+      this._notebook,
+      this._kernel,
+      'kfp.get_run',
+      {
+        run_id: runPipeline.id,
+      },
+    ).then(run => {
+      if (run) {
+        onUpdate({ runPipeline: run });
       }
-      onUpdate({ runPipeline: run });
-      if (!isRunFinished(run)) {
-        timer = setTimeout(poll, 2000);
-      }
-    };
-    poll();
-
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
+    });
   }
 
   validateMetadata = async (

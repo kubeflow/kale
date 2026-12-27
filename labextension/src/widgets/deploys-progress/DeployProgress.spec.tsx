@@ -22,11 +22,11 @@ describe('DeployProgress run status', () => {
   });
 
   it.each([
-    [null, 'View'],
-    ['RUNTIME_STATE_UNSPECIFIED', 'View'],
-    ['PENDING', 'View'],
-    ['RUNNING', 'View'],
-    ['PAUSED', 'View'],
+    [null, 'Run submitted to KFP'],
+    ['RUNTIME_STATE_UNSPECIFIED', 'Run submitted to KFP'],
+    ['PENDING', 'Run submitted to KFP'],
+    ['RUNNING', 'Run submitted to KFP'],
+    ['PAUSED', 'Run submitted to KFP'],
     ['CANCELING', 'Canceling'],
     ['CANCELED', 'Canceled'],
     ['FAILED', 'Failed'],
