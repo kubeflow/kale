@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import io
+import sys
+
 import pytest
 from testfixtures import mock
 
@@ -69,6 +72,50 @@ def test_run_code_captures_stdout_and_stderr(capsys):
     captured = capsys.readouterr()
     assert "stdout-marker" in captured.out
     assert "stderr-marker" in captured.err
+
+
+def test_run_code_streams_stdout_and_stderr_while_cell_is_running(monkeypatch, tmp_path):
+    """Both streams must reach the caller before the running cell can finish."""
+    release = tmp_path / "release-cell"
+    flushed = set()
+    stdout_marker = "live-stdout-marker"
+    stderr_marker = "live-stderr-marker"
+
+    class ObservedStream(io.StringIO):
+        def __init__(self, marker):
+            super().__init__()
+            self.marker = marker
+
+        def flush(self):
+            super().flush()
+            if self.marker in self.getvalue():
+                flushed.add(self.marker)
+                if flushed == {stdout_marker, stderr_marker}:
+                    release.touch()
+
+    stdout = ObservedStream(stdout_marker)
+    stderr = ObservedStream(stderr_marker)
+    # The kernel cannot finish this cell until the caller has seen and flushed
+    # both messages. A deadline turns deferred forwarding into a test failure.
+    code = f"""
+import sys
+import time
+from pathlib import Path
+
+print({stdout_marker!r}, flush=True)
+print({stderr_marker!r}, file=sys.stderr, flush=True)
+deadline = time.monotonic() + 20
+while not Path({str(release)!r}).exists():
+    if time.monotonic() >= deadline:
+        raise TimeoutError("The caller did not receive both streams while the cell ran")
+    time.sleep(0.05)
+"""
+    with monkeypatch.context() as m:
+        m.setattr(sys, "stdout", stdout)
+        m.setattr(sys, "stderr", stderr)
+        ju.run_code((code,))
+
+    assert flushed == {stdout_marker, stderr_marker}
 
 
 def test_run_code_stops_after_first_error(tmp_path):
