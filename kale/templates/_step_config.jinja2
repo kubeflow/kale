@@ -29,9 +29,9 @@
 
     {%- for volume in volumes | default([]) %}
     {%- if volume.type == 'pvc' %}
-    kubernetes.mount_pvc({{ task_var }}, pvc_name="{{ volume.name }}", mount_path="{{ volume.mount_point }}")
+    kubernetes.mount_pvc({{ task_var }}, pvc_name={{ volume.name | json_dumps }}, mount_path={{ volume.mount_point | json_dumps }})
     {%- if volume.expose_as_env_var %}
-    {{ task_var }}.set_env_variable(name="{{ volume.name | to_kale_env_var_name }}", value="{{ volume.mount_point }}")
+    {{ task_var }}.set_env_variable(name="{{ volume.name | to_kale_env_var_name }}", value={{ volume.mount_point | json_dumps }})
     {%- endif %}
     {%- endif %}
     {%- endfor %}

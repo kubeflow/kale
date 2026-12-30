@@ -1,5 +1,5 @@
 @kfp_dsl.component(
-    base_image='{{ step.config.base_image or base_image or default_base_image }}',
+    base_image={{ (step.config.base_image or base_image or default_base_image) | repr }},
     packages_to_install={{ packages_list}},
     pip_index_urls = {{ pip_index_urls }},
     pip_trusted_hosts = {{ pip_trusted_hosts }}
