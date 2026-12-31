@@ -14,10 +14,13 @@
 """Tests for how the CLI resolves notebook metadata against its own arguments."""
 
 import re
+import sys
+from unittest import mock
 
 import nbformat as nbf
 import pytest
 
+from kale import cli
 from kale.cli import DEFAULT_EXPERIMENT_NAME
 from kale.processors import NotebookProcessor
 
@@ -118,3 +121,29 @@ def test_two_notebooks_keep_distinct_pipeline_names(tmp_path):
     second = _write_nb(tmp_path / "second.ipynb", {"pipeline_name": "second-pipeline"})
 
     assert _cli_config(first).pipeline_name != _cli_config(second).pipeline_name
+
+
+@pytest.mark.parametrize(
+    "metadata,dsl_file",
+    [
+        ({"pipeline_name": "from-metadata"}, r"from-metadata\.kale\.py"),
+        ({}, r"nb-[0-9a-f]{8}\.kale\.py"),
+    ],
+    ids=["named", "unnamed"],
+)
+def test_cli_names_the_generated_file_after_the_notebook(tmp_path, monkeypatch, metadata, dsl_file):
+    """`kale --nb` alone never compiles a notebook under a constant name.
+
+    This runs `cli.main()` itself, so it fails if the CLI gets a default
+    pipeline name back, whether as an argument default or as a fallback.
+    """
+    nb = _write_nb(tmp_path / "nb.ipynb", metadata)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["kale", "--nb", str(nb)])
+
+    # Building the KFP package from the generated DSL is out of scope here.
+    with mock.patch.object(cli.kfputils, "compile_pipeline"):
+        cli.main()
+
+    (dsl_script,) = (tmp_path / ".kale").glob("*.kale.py")
+    assert re.fullmatch(dsl_file, dsl_script.name)
