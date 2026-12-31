@@ -187,3 +187,43 @@ def test_annotation_values_with_non_ascii_survive_in_dsl(tmp_path, monkeypatch):
         "example.com/owner": "ML team \U0001f600 caf\u00e9",
         "example.com/note": 'it\'s "fine"',
     }
+
+
+def test_pipeline_parameter_fields_are_rendered_without_padding(tmp_path, monkeypatch):
+    """The step's parameter block is an f-string. Its replacement fields must
+    come out of the template as `{epochs}`, not `{ epochs }`: autopep8 only
+    strips that padding on Python 3.12+ (where f-strings are tokenized), so
+    padded fields make the generated DSL differ between Python versions.
+    """
+    nb = nbformat.v4.new_notebook()
+    nb.metadata["kubeflow_notebook"] = {
+        "pipeline_name": "params",
+        "experiment_name": "test",
+        "volumes": [],
+    }
+    params = nbformat.v4.new_code_cell(source="epochs = 7\nname = 'adam'")
+    params.metadata["tags"] = ["pipeline-parameters"]
+    step = nbformat.v4.new_code_cell(source="print(epochs, name)")
+    step.metadata["tags"] = ["step:train"]
+    nb.cells.extend([params, step])
+    nb_path = tmp_path / "params.ipynb"
+    nbformat.write(nb, str(nb_path))
+    monkeypatch.chdir(tmp_path)
+
+    processor = NotebookProcessor(
+        str(nb_path), {"pipeline_name": "params", "experiment_name": "test"}
+    )
+    pipeline = processor.run()
+    compiler = Compiler(pipeline, processor.get_imports_and_functions())
+
+    # Look at the component as the template renders it, before autopep8.
+    with monkeypatch.context() as m:
+        m.setattr("kale.compiler.autopep8.fix_code", lambda code, *a, **kw: code)
+        component = compiler.generate_lightweight_component(pipeline.get_step("train"))
+    assert "epochs = {epochs}" in component
+    assert "name = '{name}'" in component
+
+    # And the same lines in the DSL that is written to disk.
+    dsl = open(compiler.compile(), encoding="utf-8").read()
+    assert "epochs = {epochs}" in dsl
+    assert "name = '{name}'" in dsl
