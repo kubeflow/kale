@@ -121,10 +121,10 @@ Look inside the `.kale/` directory that was just created:
 
 ```bash
 ls .kale/
-# candies_sharing.kale.py     ← generated KFP v2 DSL
+# candies-sharing.kale.py     ← generated KFP v2 DSL
 ```
 
-Open `candies_sharing.kale.py` — you'll see one `@kfp_dsl.component` function
+Open `candies-sharing.kale.py` — you'll see one `@kfp_dsl.component` function
 per step, a `@kfp_dsl.pipeline` function wiring them together, and a
 `__main__` block that you can run directly to compile the pipeline to YAML.
 

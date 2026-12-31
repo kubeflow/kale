@@ -13,11 +13,20 @@
 # limitations under the License.
 """Tests for how the CLI resolves notebook metadata against its own arguments."""
 
+import re
+import sys
+from unittest import mock
+
 import nbformat as nbf
 import pytest
 
-from kale.cli import DEFAULT_EXPERIMENT_NAME, DEFAULT_PIPELINE_NAME
+from kale import cli
+from kale.cli import DEFAULT_EXPERIMENT_NAME
 from kale.processors import NotebookProcessor
+
+# What each name falls back to when neither the notebook nor the CLI sets it, as
+# a pattern: an unnamed pipeline is called after its notebook's file and path.
+FALLBACKS = [("pipeline_name", r"nb-[0-9a-f]{8}"), ("experiment_name", DEFAULT_EXPERIMENT_NAME)]
 
 
 def _write_nb(path, metadata):
@@ -34,14 +43,13 @@ def _write_nb(path, metadata):
 def _cli_config(path, overrides=None):
     """Build the config the way `kale --nb` does.
 
-    The CLI passes its own defaults as kwargs (resolved *below* the notebook's
+    The CLI passes its own default as a kwarg (resolved *below* the notebook's
     metadata) and only explicitly-given arguments as metadata overrides
     (resolved *above* it).
     """
     processor = NotebookProcessor(
         str(path),
         overrides or {},
-        pipeline_name=DEFAULT_PIPELINE_NAME,
         experiment_name=DEFAULT_EXPERIMENT_NAME,
     )
     return processor.config
@@ -61,24 +69,18 @@ def test_notebook_metadata_is_not_clobbered_by_cli_defaults(tmp_path, field):
     assert getattr(_cli_config(nb), field) == "from-metadata"
 
 
-@pytest.mark.parametrize(
-    "field,default",
-    [("pipeline_name", DEFAULT_PIPELINE_NAME), ("experiment_name", DEFAULT_EXPERIMENT_NAME)],
-)
+@pytest.mark.parametrize("field,default", FALLBACKS)
 def test_cli_default_applies_when_notebook_names_neither(tmp_path, field, default):
-    """With nothing in the notebook, the CLI default is still the fallback."""
+    """With nothing in the notebook, each name still gets its fallback."""
     nb = _write_nb(tmp_path / "nb.ipynb", {})
 
-    assert getattr(_cli_config(nb), field) == default
+    assert re.fullmatch(default, getattr(_cli_config(nb), field))
 
 
-@pytest.mark.parametrize(
-    "field,default",
-    [("pipeline_name", DEFAULT_PIPELINE_NAME), ("experiment_name", DEFAULT_EXPERIMENT_NAME)],
-)
+@pytest.mark.parametrize("field,default", FALLBACKS)
 @pytest.mark.parametrize("empty", ["", None])
 def test_cli_default_applies_when_notebook_value_is_empty(tmp_path, field, default, empty):
-    """An empty name in the notebook falls back to the CLI default.
+    """An empty name in the notebook falls back like a missing one.
 
     The labextension saves an unset field as an empty string (see
     `examples/base/candies_sharing.ipynb`, which has `"experiment_name": ""`),
@@ -87,7 +89,7 @@ def test_cli_default_applies_when_notebook_value_is_empty(tmp_path, field, defau
     """
     nb = _write_nb(tmp_path / "nb.ipynb", {field: empty})
 
-    assert getattr(_cli_config(nb), field) == default
+    assert re.fullmatch(default, getattr(_cli_config(nb), field))
 
 
 def test_explicit_empty_override_is_not_replaced_by_the_default(tmp_path):
@@ -112,10 +114,36 @@ def test_explicit_cli_argument_still_wins(tmp_path, field):
 def test_two_notebooks_keep_distinct_pipeline_names(tmp_path):
     """The names two notebooks are compiled under stay distinct.
 
-    This is what keeps their generated sub-pipeline modules from colliding:
-    `_module_name` is keyed on the root pipeline name.
+    This is what keeps their generated DSL files from colliding: they are named
+    after the pipeline.
     """
     first = _write_nb(tmp_path / "first.ipynb", {"pipeline_name": "first-pipeline"})
     second = _write_nb(tmp_path / "second.ipynb", {"pipeline_name": "second-pipeline"})
 
     assert _cli_config(first).pipeline_name != _cli_config(second).pipeline_name
+
+
+@pytest.mark.parametrize(
+    "metadata,dsl_file",
+    [
+        ({"pipeline_name": "from-metadata"}, r"from-metadata\.kale\.py"),
+        ({}, r"nb-[0-9a-f]{8}\.kale\.py"),
+    ],
+    ids=["named", "unnamed"],
+)
+def test_cli_names_the_generated_file_after_the_notebook(tmp_path, monkeypatch, metadata, dsl_file):
+    """`kale --nb` alone never compiles a notebook under a constant name.
+
+    This runs `cli.main()` itself, so it fails if the CLI gets a default
+    pipeline name back, whether as an argument default or as a fallback.
+    """
+    nb = _write_nb(tmp_path / "nb.ipynb", metadata)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["kale", "--nb", str(nb)])
+
+    # Building the KFP package from the generated DSL is out of scope here.
+    with mock.patch.object(cli.kfputils, "compile_pipeline"):
+        cli.main()
+
+    (dsl_script,) = (tmp_path / ".kale").glob("*.kale.py")
+    assert re.fullmatch(dsl_file, dsl_script.name)
