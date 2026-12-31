@@ -39,6 +39,9 @@ is provided both in the Notebook metadata and from CLI, the CLI parameter
 will take precedence.\n
 """
 
+# Used only when neither the notebook metadata nor the CLI names one.
+DEFAULT_EXPERIMENT_NAME = "Kale-Pipeline-Experiment"
+
 METADATA_GROUP_DESC = """
 Override the arguments of the source Notebook's Kale metadata section
 """
@@ -85,13 +88,9 @@ def main():
     metadata_group.add_argument(
         "--experiment_name",
         type=str,
-        default="Kale-Pipeline-Experiment",
         help="Name of the created experiment",
     )
     metadata_group.add_argument(
-        # No default: a default would always be an override, so the notebook's
-        # own `pipeline_name` could never win. Left unset, the name comes from
-        # the notebook's metadata, or from its file name and path.
         "--pipeline_name",
         type=str,
         help="Name of the deployed pipeline (default: the notebook's pipeline_name, "
@@ -137,7 +136,17 @@ def main():
         for a in mt_overrides_group._group_actions
         if getattr(args, a.dest, None) is not None
     }
-    processor = NotebookProcessor(args.nb, mt_overrides_group_dict)
+    # Passed as a kwarg, not as a metadata override: NotebookConfig resolves
+    # kwargs *below* the notebook's own metadata, so this acts as a last-resort
+    # fallback for a notebook that names no experiment, while an explicit
+    # --experiment_name still takes precedence (it lands in mt_overrides_group_dict).
+    # The pipeline name has no such fallback: unnamed notebooks would all share it
+    # and overwrite each other's files, so NotebookConfig derives one per notebook.
+    processor = NotebookProcessor(
+        args.nb,
+        mt_overrides_group_dict,
+        experiment_name=DEFAULT_EXPERIMENT_NAME,
+    )
     pipeline = processor.run()
     imports_and_functions = processor.get_imports_and_functions()
     dsl_script_path = Compiler(pipeline, imports_and_functions).compile()
